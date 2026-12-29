@@ -1,4 +1,8 @@
 {
+  "auth_mode": "auto",
+  "app_id": "",
+  "app_secret": "",
+  "feishu_host": "https://open.feishu.cn",
   "base_token": "",
   "table_id": "",
   "share_token": "",
