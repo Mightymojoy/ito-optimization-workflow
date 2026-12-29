@@ -18,8 +18,10 @@ nav{display:flex;gap:4px;align-items:center}
 .nav-btn:hover{color:var(--ink);background:#faf7f0}
 .nav-btn.active{color:var(--gold-dark);background:var(--gold-soft);font-weight:600}
 .nav-btn.active::after{content:"";display:block;height:2px;background:var(--gold);margin-top:6px}
+.hd-right{display:flex;align-items:center;gap:10px}
 a.flink{color:var(--gold-dark);text-decoration:none;border:1px solid var(--gold);padding:6px 14px;border-radius:3px;font-size:13px;white-space:nowrap}
 a.flink:hover{background:var(--gold-soft)}
+.user-chip{font-size:12px;color:var(--muted);white-space:nowrap}
 main{max-width:1500px;margin:0 auto;padding:22px 26px 40px}
 .panel{display:none}
 .panel.active{display:block}
@@ -128,9 +130,15 @@ button.mini:disabled{opacity:.45;cursor:default}
 #lightbox{position:fixed;inset:0;background:rgba(0,0,0,.78);display:none;align-items:center;justify-content:center;z-index:60;padding:30px}
 #lightbox.show{display:flex}
 #lightbox img{max-width:92vw;max-height:88vh;object-fit:contain;background:#fff}
+#authGate{position:fixed;inset:0;background:var(--bg);display:none;align-items:center;justify-content:center;z-index:40}
+#authGate.show{display:flex}
+#authGate .box{background:#fff;border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:4px;padding:34px 42px;text-align:center;min-width:300px}
+#authGate h1{font-size:18px;margin:0 0 18px;font-weight:600;letter-spacing:.06em}
 </style>
+<script src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"></script>
 </head>
 <body>
+<div id="authGate"><div class="box"><h1>独立优化项</h1><button class="primary" type="button" id="loginBtn">使用 WorkBuddy 登录</button></div></div>
 <header>
   <div class="brand">独立优化项</div>
   <nav>
@@ -138,7 +146,10 @@ button.mini:disabled{opacity:.45;cursor:default}
     <button class="nav-btn" data-tab="board">流程看板</button>
     <button class="nav-btn" data-tab="records">记录台账</button>
   </nav>
-  <a class="flink" id="flink" href="#" target="_blank">飞书表格</a>
+  <div class="hd-right">
+    <span class="user-chip" id="userChip"></span>
+    <a class="flink" id="flink" href="#" target="_blank">飞书表格</a>
+  </div>
 </header>
 <main>
 <section class="panel active" id="tab-input">
@@ -202,24 +213,78 @@ button.mini:disabled{opacity:.45;cursor:default}
 const $ = id => document.getElementById(id);
 const SHARECODE = new URLSearchParams(location.search).get("sharecode") || "";
 const apiUrl = p => SHARECODE ? p + (p.includes("?") ? "&" : "?") + "sharecode=" + encodeURIComponent(SHARECODE) : p;
-let BASE_URL = "";
+const PUBLIC_CONFIG = {
+  endpoint: "https://ito-optimization-workflow.app.workbuddy.host",
+  oauthRelayBaseUrl: "https://www.workbuddy.cn/v2/as/genie-baas/oauth",
+  publishableKey: "wbpk_qqEswAAWLgtxZ1ITw9QNg4_ik9t13KgW6e8XpgIA93cLSvwZPzyzQMu"
+};
+const cloud = WorkBuddyCloud.createWorkBuddyCloud({
+  endpoint: PUBLIC_CONFIG.endpoint,
+  oauthRelayBaseUrl: PUBLIC_CONFIG.oauthRelayBaseUrl,
+  publishableKey: PUBLIC_CONFIG.publishableKey
+});
 const FLOW = ["待评审","已排期","开发中","待验收","已完成"];
 const ALL = FLOW.concat(["暂缓","已关闭"]);
-let S = {records:[], tab:"input", selected:null, highlight:null, files:[]};
+let S = {records:[], tab:"input", selected:null, highlight:null, files:[], session:null, signedUrls:{}};
 
 function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function toast(msg, err){
   const el = $("toast"); el.textContent = msg; el.className = "show" + (err ? " err" : "");
-  clearTimeout(el._t); el._t = setTimeout(()=>el.className="", 3200);
+  clearTimeout(el._t); el._t = setTimeout(()=>el.className="", 3600);
 }
 function tagP(p){ const k = String(p||"").split(" ")[0].toLowerCase(); return '<span class="tag '+k+'">'+esc(p)+'</span>'; }
 function nextOf(st){ const i = FLOW.indexOf(st); return i>=0 && i<FLOW.length-1 ? FLOW[i+1] : ""; }
+function showGate(show){ $("authGate").className = show ? "show" : ""; }
+function unwrap(res, label){
+  if(res && res.error) throw new Error((label||"云服务") + "：" + (res.error.message || "请求失败"));
+  return res ? res.data : null;
+}
+
+async function restoreAuth(){
+  const url = new URL(location.href);
+  if(!url.searchParams.has("code") && !url.searchParams.has("error")){
+    await continueNormalStartup();
+    return;
+  }
+  const provider = url.searchParams.get("provider");
+  if(provider !== "workbuddy"){
+    toast("授权回调缺少有效的登录方式，请重新登录。", true);
+    showGate(true);
+    return;
+  }
+  if(typeof cloud.auth.handleWorkBuddyCallback !== "function"){
+    toast("暂时无法使用此方式登录，请联系应用管理员。", true);
+    showGate(true);
+    return;
+  }
+  const res = await cloud.auth.handleWorkBuddyCallback();
+  if(res && res.error){ toast(res.error.message || "登录失败", true); showGate(true); return; }
+  for(const key of ["code","state","provider"]) url.searchParams.delete(key);
+  history.replaceState(null, "", url.pathname + url.search + url.hash);
+  await continueNormalStartup();
+}
+async function continueNormalStartup(){
+  const res = await cloud.auth.getSession();
+  S.session = (res && res.data) ? res.data.session : null;
+  if(!S.session){ showGate(true); return; }
+  showGate(false);
+  $("userChip").textContent = (S.session.user && S.session.user.name) || "已登录";
+  await loadRecords();
+}
+$("loginBtn").onclick = async () => {
+  const back = new URL(location.href);
+  back.pathname = "/";
+  for(const key of ["code","state","provider"]) back.searchParams.delete(key);
+  const res = await cloud.auth.signInWithOAuth({ provider:"workbuddy", redirectTo: back.toString() });
+  if(res && res.error){ toast(res.error.message || "登录失败", true); return; }
+  if(res && res.data && res.data.url) location.assign(res.data.url);
+};
 
 function switchTab(t){
   S.tab = t;
   document.querySelectorAll(".nav-btn").forEach(b=>b.classList.toggle("active", b.dataset.tab===t));
   document.querySelectorAll(".panel").forEach(p=>p.classList.toggle("active", p.id==="tab-"+t));
-  if(t==="board" || t==="records") loadRecords();
+  if(t==="board" || t==="records") renderAll();
 }
 document.querySelectorAll(".nav-btn").forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
 
@@ -236,6 +301,7 @@ function renderThumbs(){
 function addFiles(list){
   for(const f of Array.from(list)){
     if(!/^image\//.test(f.type)) continue;
+    if(f.size > 20*1024*1024){ toast("单张图片不能超过 20MB", true); continue; }
     if(S.files.length>=10) break;
     S.files.push(f);
   }
@@ -255,47 +321,77 @@ document.addEventListener("paste",e=>{
 function clearForm(){ $("f").reset(); S.files=[]; renderThumbs(); $("result").className="result"; }
 $("clearBtn").onclick=clearForm;
 
-$("f").onsubmit=async e=>{
-  e.preventDefault();
-  const fd=new FormData($("f"));
-  S.files.forEach(f=>fd.append("images",f,f.name));
-  $("submitBtn").disabled=true; $("submitBtn").textContent="提交中";
-  try{
-    const r=await fetch(apiUrl("/api/submit"),{method:"POST",body:fd});
-    const d=await r.json();
-    if(d.ok){
-      const rec=d.record||{};
-      S.highlight=rec.record_id||null;
-      clearForm();
-      $("result").className="result show";
-      $("result").innerHTML="已写入飞书 · "+esc(rec["编号"]||"")
-        +'<button class="inline" type="button" id="goBoard">进入流程看板</button>'
-        +'<button class="inline" type="button" id="goDetail">查看记录</button>';
-      $("goBoard").onclick=()=>{ switchTab("board"); };
-      $("goDetail").onclick=()=>{ S.selected=rec.record_id; switchTab("records"); };
-      loadRecords();
-    }else{
-      $("result").className="result show err"; $("result").textContent=d.error||"提交失败";
-    }
-  }catch(err){
-    $("result").className="result show err"; $("result").textContent="提交失败："+(err.message||"无法连接录入服务");
-  }finally{
-    $("submitBtn").disabled=false; $("submitBtn").textContent="提交";
+function mapRow(row){
+  const imgPaths = Array.isArray(row.image_paths) ? row.image_paths : [];
+  const tokens = Array.isArray(row.image_tokens) ? row.image_tokens : [];
+  return {
+    cloud_id: String(row.id),
+    record_id: row.feishu_record_id || String(row.id),
+    "编号": row.code || "",
+    "提出日期": String(row.created_date || "").slice(0,10),
+    "优化项标题": row.title || "",
+    "需求提出人": row.proposer || "",
+    "所属分类": row.category || "",
+    "影响范围": row.scope || "",
+    "现状与需求描述": row.description || "",
+    "期望效果/验收标准": row.acceptance || "",
+    "优先级": row.priority || "",
+    "当前状态": row.status || "待评审",
+    "计划完成": String(row.plan_date || "").slice(0,10),
+    "实际完成": String(row.actual_date || "").slice(0,10),
+    "生效/上线日期": String(row.effective_date || "").slice(0,10),
+    "来源出处": row.source || "",
+    "实现方案/关键改动说明": row.implementation || "",
+    "验收人": row.reviewer || "",
+    "验收日期": String(row.review_date || "").slice(0,10),
+    "备注": row.notes || "",
+    "图片": tokens.map((t,i)=>({file_token: t && t.file_token || "", name: (t && t.name) || imgPaths[i] || "", path: imgPaths[i] || ""}))
+  };
+}
+
+async function uploadCloudImages(files){
+  const paths = [];
+  const uid = S.session.user.id;
+  for(let i=0;i<files.length;i++){
+    const f = files[i];
+    const safe = (f.name || "image.png").replace(/[^\w.\-\u4e00-\u9fa5]/g, "_").slice(0,80);
+    const path = cloud.storage.sharedPath(uid, "optimization/" + Date.now() + "_" + i + "_" + (crypto.randomUUID ? crypto.randomUUID().slice(0,8) : Math.random().toString(36).slice(2,10)) + "_" + safe);
+    const res = await cloud.storage.upload(path, f, { contentType: f.type || "application/octet-stream", upsert:false });
+    if(res && res.error) throw new Error("图片上传云服务失败：" + res.error.message);
+    paths.push(path);
   }
-};
+  return paths;
+}
+
+async function resolveImageUrls(){
+  const paths = [];
+  S.records.forEach(r => (r["图片"]||[]).forEach(im => { if(im.path && !S.signedUrls[im.path]) paths.push(im.path); }));
+  if(!paths.length) return;
+  const res = await cloud.storage.createSignedUrls(paths, 600);
+  if(res && res.error) return;
+  const arr = (res && res.data) || [];
+  arr.forEach((x,i) => { const p = (x && x.path) || paths[i]; if(p && x && x.signedUrl) S.signedUrls[p] = x.signedUrl; });
+}
 
 async function loadRecords(){
   try{
-    const r=await fetch(apiUrl("/api/records")); const d=await r.json();
-    if(!d.ok){ toast(d.error||"读取失败",true); return; }
-    BASE_URL=d.url||"";
-    const fl=$("flink"); if(fl && BASE_URL) fl.href=BASE_URL;
-    S.records=d.records||[];
-    renderFlow(); renderBoard(); renderList();
-    if(S.selected && S.records.some(x=>x.record_id===S.selected)) renderDetail(S.selected);
-    else if(S.records.length){ S.selected=S.records[0].record_id; renderDetail(S.selected); }
-    else { $("detail").innerHTML='<div class="empty">暂无记录</div>'; }
-  }catch(err){ toast("无法连接录入服务",true); }
+    const res = await cloud.database.from("optimization_items").select("*").order("created_at", { ascending:false }).limit(100);
+    const rows = unwrap(res, "读取云端记录");
+    S.records = (rows || []).map(mapRow);
+    await resolveImageUrls();
+    const fr = await fetch(apiUrl("/api/records"));
+    const fd = await fr.json();
+    if(fd && fd.ok && fd.url){ $("flink").href = fd.url; }
+    renderAll();
+  }catch(err){
+    toast(err.message || "读取云端记录失败", true);
+  }
+}
+function renderAll(){
+  renderFlow(); renderBoard(); renderList();
+  if(S.selected && S.records.some(x=>x.record_id===S.selected)) renderDetail(S.selected);
+  else if(S.records.length){ S.selected=S.records[0].record_id; renderDetail(S.selected); }
+  else { $("detail").innerHTML='<div class="empty">暂无记录</div>'; }
 }
 function renderFlow(){
   const bar=$("flowbar");
@@ -314,8 +410,8 @@ function cardHtml(r){
     +'<div class="meta"><span>'+esc(r["所属分类"])+'</span><span>'+esc(r["需求提出人"])+'</span>'
     +(r["图片"]&&r["图片"].length?'<span>图片 '+r["图片"].length+'</span>':'')+'</div>'
     +'<div class="foot">'
-    +(nx?'<button class="mini" data-act="next" data-id="'+esc(r.record_id)+'" data-to="'+esc(nx)+'">推进至 '+esc(nx)+'</button>':'')
-    +'<button class="mini sec" data-act="detail" data-id="'+esc(r.record_id)+'">详情</button></div></div>';
+    +(nx?'<button class="mini" data-act="next" data-id="'+esc(r.cloud_id)+'" data-to="'+esc(nx)+'">推进至 '+esc(nx)+'</button>':'')
+    +'<button class="mini sec" data-act="detail" data-id="'+esc(r.cloud_id)+'">详情</button></div></div>';
 }
 function renderBoard(){
   const cols=FLOW.map(st=>({name:st, list:S.records.filter(r=>r["当前状态"]===st)}));
@@ -329,7 +425,7 @@ function renderBoard(){
 function renderList(){
   $("recCount").textContent=S.records.length+" 条";
   $("rlist").innerHTML=S.records.length?S.records.map(r=>
-    '<div class="ritem '+(S.selected===r.record_id?"sel":"")+'" data-id="'+esc(r.record_id)+'">'
+    '<div class="ritem '+(S.selected===r.record_id?"sel":"")+'" data-id="'+esc(r.cloud_id)+'">'
     +'<div class="r1"><span class="code">'+esc(r["编号"])+'</span><span>'+esc(r["提出日期"])+'</span></div>'
     +'<div class="r2">'+esc(r["优化项标题"])+'</div>'
     +'<div class="r3">'+esc(r["当前状态"])+' · '+esc(r["所属分类"])+' · '+esc(r["优先级"])
@@ -338,23 +434,25 @@ function renderList(){
 }
 function stepsHtml(r){
   const cur=r["当前状态"], idx=FLOW.indexOf(cur);
-  return FLOW.map((st,i)=>'<button class="step '+(st===cur?"on":(idx>=0&&i<idx?"past":""))+'" data-act="set" data-id="'+esc(r.record_id)+'" data-to="'+esc(st)+'">'+esc(st)+'</button>')
+  return FLOW.map((st,i)=>'<button class="step '+(st===cur?"on":(idx>=0&&i<idx?"past":""))+'" data-act="set" data-id="'+esc(r.cloud_id)+'" data-to="'+esc(st)+'">'+esc(st)+'</button>')
     .join('<span style="color:#c9c0ad">→</span>');
 }
-function renderDetail(rid){
-  const r=S.records.find(x=>x.record_id===rid);
+function renderDetail(cid){
+  const r=S.records.find(x=>x.cloud_id===cid);
   if(!r){ $("detail").innerHTML='<div class="empty">请选择一条记录</div>'; return; }
+  S.selected=r.record_id;
   const nx=nextOf(r["当前状态"]);
   const imgs=(r["图片"]||[]).map(im=>{
-    const u=apiUrl("/api/image?rid="+encodeURIComponent(rid)+"&token="+encodeURIComponent(im.file_token));
+    const u = (im.path && S.signedUrls[im.path]) || (im.file_token ? apiUrl("/api/image?rid="+encodeURIComponent(r.record_id)+"&token="+encodeURIComponent(im.file_token)) : "");
+    if(!u) return "";
     return '<img src="'+u+'" data-full="'+u+'" alt="'+esc(im.name)+'" title="'+esc(im.name)+'">';
   }).join("");
   $("detail").innerHTML=
     '<div class="detail-head"><div><div class="code">'+esc(r["编号"])+' · '+esc(r["提出日期"])+'</div><h2>'+esc(r["优化项标题"])+'</h2></div>'
     +'<div class="detail-ops">'
-    +(nx?'<button class="primary" data-act="next" data-id="'+esc(rid)+'" data-to="'+esc(nx)+'">推进至 '+esc(nx)+'</button>':'')
-    +'<select data-act="set" data-id="'+esc(rid)+'">'+ALL.map(st=>'<option '+(st===r["当前状态"]?"selected":"")+'>'+esc(st)+'</option>').join("")+'</select>'
-    +'<a class="flink" href="'+BASE_URL+'" target="_blank">飞书查看</a></div></div>'
+    +(nx?'<button class="primary" data-act="next" data-id="'+esc(r.cloud_id)+'" data-to="'+esc(nx)+'">推进至 '+esc(nx)+'</button>':'')
+    +'<select data-act="set" data-id="'+esc(r.cloud_id)+'">'+ALL.map(st=>'<option '+(st===r["当前状态"]?"selected":"")+'>'+esc(st)+'</option>').join("")+'</select>'
+    +'</div></div>'
     +'<div class="flowmini">'+stepsHtml(r)+'</div>'
     +'<div class="dfields">'
     +df("当前状态",r["当前状态"])+df("需求提出人",r["需求提出人"])+df("所属分类",r["所属分类"])+df("优先级",r["优先级"])
@@ -370,23 +468,100 @@ function renderDetail(rid){
 function df(k,v){ return '<div class="df"><div class="k">'+esc(k)+'</div><div class="v">'+esc(v||"—")+'</div></div>'; }
 function dt(k,v){ return '<div class="dtext"><div class="k">'+esc(k)+'</div><div class="v">'+esc(v||"—")+'</div></div>'; }
 
-async function setStatus(rid, status){
+$("f").onsubmit=async e=>{
+  e.preventDefault();
+  const fd=new FormData($("f"));
+  S.files.forEach(f=>fd.append("images",f,f.name));
+  $("submitBtn").disabled=true; $("submitBtn").textContent="提交中";
   try{
-    const r=await fetch(apiUrl("/api/status"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({record_id:rid,status:status})});
+    const r=await fetch(apiUrl("/api/submit"),{method:"POST",body:fd});
     const d=await r.json();
-    if(d.ok){ toast("已推进至 "+status); S.selected=rid; S.highlight=rid; loadRecords(); }
-    else toast(d.error||"状态更新失败",true);
-  }catch(err){ toast("状态更新失败："+(err.message||"无法连接"),true); }
+    if(!d.ok) throw new Error(d.error || "提交失败");
+    const feishu = d.record || {};
+    const paths = await uploadCloudImages(S.files);
+    const now = new Date().toISOString();
+    const form = Object.fromEntries(new FormData($("f")).entries());
+    const row = {
+      feishu_record_id: feishu.record_id || null,
+      code: feishu["编号"] || null,
+      created_date: (feishu["提出日期"] || new Date().toISOString().slice(0,10)),
+      title: form["优化项标题"],
+      proposer: form["需求提出人"],
+      category: form["所属分类"],
+      scope: form["影响范围"] || null,
+      description: form["现状与需求描述"],
+      acceptance: form["期望效果/验收标准"],
+      priority: form["优先级"],
+      status: "待评审",
+      plan_date: form["计划完成"] || null,
+      source: form["来源出处"] || null,
+      notes: "",
+      image_tokens: (feishu["图片"]||[]).map(im=>({file_token:im.file_token, name:im.name})),
+      image_paths: paths,
+      sync_status: "ok",
+      owner_name: (S.session.user && S.session.user.name) || null,
+      updated_by: S.session.user.id,
+      updated_at: now
+    };
+    const ins = await cloud.database.from("optimization_items").insert(row).select();
+    const created = unwrap(ins, "写入云端记录");
+    const cid = created && created[0] && String(created[0].id);
+    S.highlight = cid || null;
+    clearForm();
+    $("result").className="result show";
+    $("result").innerHTML="已提交 · "+esc(feishu["编号"]||"")
+      +'<button class="inline" type="button" id="goBoard">进入流程看板</button>'
+      +'<button class="inline" type="button" id="goDetail">查看记录</button>';
+    $("goBoard").onclick=()=>{ switchTab("board"); };
+    $("goDetail").onclick=()=>{ if(cid){ S.selected=cid; switchTab("records"); renderDetail(cid); } };
+    await loadRecords();
+  }catch(err){
+    $("result").className="result show err"; $("result").textContent=err.message||"提交失败";
+  }finally{
+    $("submitBtn").disabled=false; $("submitBtn").textContent="提交";
+  }
+};
+
+async function setStatus(cid, status){
+  try{
+    const r=S.records.find(x=>x.cloud_id===cid);
+    if(!r) throw new Error("未找到记录");
+    const old = r["当前状态"] || "待评审";
+    if(old === status) return;
+    const stamp = new Date().toLocaleString("zh-CN", { hour12:false });
+    const line = "[" + stamp + "] " + old + " → " + status;
+    const newNote = (r["备注"] ? r["备注"] + "\n" : "") + line;
+    const patch = { status:status, notes:newNote, updated_by:S.session.user.id, updated_at:new Date().toISOString() };
+    if(status === "已完成" && !r["实际完成"]) patch.actual_date = new Date().toISOString().slice(0,10);
+    const upd = await cloud.database.from("optimization_items").update(patch).eq("id", Number(cid)).select();
+    const affected = unwrap(upd, "更新云端状态");
+    if(!affected || !affected.length) throw new Error("状态更新失败：记录不存在或无权限");
+    const log = await cloud.database.from("optimization_status_logs").insert({
+      item_id: Number(cid), old_status: old, new_status: status, note: line
+    });
+    unwrap(log, "写入状态留痕");
+    if(r.record_id && r.record_id.startsWith("rec")){
+      const sr = await fetch(apiUrl("/api/status"), {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({record_id:r.record_id, status:status})
+      });
+      const sd = await sr.json();
+      if(!sd.ok) toast("云端已更新，飞书同步失败：" + (sd.error||"请稍后重试"), true);
+    }
+    toast("已推进至 "+status);
+    S.selected = cid; S.highlight = cid;
+    await loadRecords();
+  }catch(err){ toast(err.message || "状态更新失败", true); }
 }
 document.addEventListener("click",e=>{
   const el=e.target.closest("[data-act]");
   if(el && el.tagName==="BUTTON"){
     const act=el.dataset.act, id=el.dataset.id, to=el.dataset.to;
     if(act==="next" || act==="set"){ setStatus(id,to); return; }
-    if(act==="detail"){ S.selected=id; switchTab("records"); return; }
+    if(act==="detail"){ S.selected=id; switchTab("records"); renderDetail(id); return; }
   }
   const it=e.target.closest(".ritem");
-  if(it){ S.selected=it.dataset.id; renderList(); renderDetail(S.selected); return; }
+  if(it){ renderDetail(it.dataset.id); return; }
   const im=e.target.closest(".dimgs img");
   if(im){ $("lightboxImg").src=im.dataset.full; $("lightbox").className="show"; }
 });
@@ -395,7 +570,7 @@ document.addEventListener("change",e=>{
 });
 $("lightbox").onclick=()=>$("lightbox").className="";
 document.addEventListener("keydown",e=>{ if(e.key==="Escape") $("lightbox").className=""; });
-loadRecords();
+restoreAuth();
 </script>
 </body>
 </html>
