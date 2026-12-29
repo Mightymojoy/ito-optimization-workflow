@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>独立优化项 · 需求与开发记录</title>
+<style>
+:root{
+  --gold:#c9a962; --gold-deep:#9f7f3d; --gold-soft:#f7f1e4; --gold-line:#e6d7b8;
+  --bg:#faf9f6; --card:#ffffff; --ink:#29251f; --ink-2:#6e675d; --ink-3:#9a9287;
+  --line:#ebe6dc; --line-2:#f2eee6;
+  --ok:#3d7a5a; --ok-bg:#eaf4ee; --warn:#a6702a; --warn-bg:#fbf2e3;
+  --info:#4a6d8c; --info-bg:#eaf1f7; --mute:#6f6a63; --mute-bg:#f1efeb;
+  --danger:#a34b43; --danger-bg:#fbece9;
+  --shadow:0 1px 2px rgba(41,37,31,.04),0 6px 20px rgba(41,37,31,.04);
+  --r:10px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+  font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased}
+img{max-width:100%;height:auto}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-thumb{background:#d9d2c5;border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+.wrap{max-width:1480px;margin:0 auto;padding:28px 32px 60px}
+header.top{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex-wrap:wrap;
+  padding-bottom:20px;border-bottom:1px solid var(--gold-line);margin-bottom:20px}
+.brand{display:flex;align-items:center;gap:12px}
+.brand-mark{width:36px;height:36px;border:1.5px solid var(--gold);border-radius:8px;display:grid;place-items:center;
+  color:var(--gold-deep);font-weight:700;font-size:16px;letter-spacing:.5px;background:var(--gold-soft)}
+h1{margin:0;font-size:22px;font-weight:650;letter-spacing:.4px}
+.sub{margin:4px 0 0;color:var(--ink-2);font-size:12.5px}
+.top-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);
+  background:var(--card);color:var(--ink);font-size:13px;transition:.15s ease;white-space:nowrap}
+.btn:hover{border-color:var(--gold);color:var(--gold-deep);background:#fffdf8}
+.btn-primary{background:var(--gold);border-color:var(--gold);color:#fff;font-weight:600}
+.btn-primary:hover{background:var(--gold-deep);border-color:var(--gold-deep);color:#fff}
+.btn-ghost{border-color:transparent;background:transparent;color:var(--ink-2)}
+.btn-ghost:hover{background:var(--gold-soft);border-color:transparent;color:var(--gold-deep)}
+.btn-sm{padding:5px 10px;font-size:12px;border-radius:6px}
+.btn-danger{color:var(--danger);border-color:#eed7d3}
+.btn-danger:hover{border-color:var(--danger);color:var(--danger);background:var(--danger-bg)}
+
+.demo-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  background:var(--gold-soft);border:1px solid var(--gold-line);border-radius:8px;padding:9px 14px;margin-bottom:18px;
+  font-size:12.5px;color:#7a6235}
+.demo-bar strong{color:var(--gold-deep)}
+.demo-bar.hide{display:none}
+
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-bottom:18px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;box-shadow:var(--shadow);
+  position:relative;overflow:hidden}
+.kpi:before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--gold);opacity:.55}
+.kpi .k-label{font-size:12px;color:var(--ink-2);display:flex;justify-content:space-between;align-items:center}
+.kpi .k-val{font-size:26px;font-weight:650;line-height:1.25;margin-top:5px;font-variant-numeric:tabular-nums}
+.kpi.tone-ok:before{background:var(--ok)} .kpi.tone-ok .k-val{color:var(--ok)}
+.kpi.tone-warn:before{background:var(--warn)} .kpi.tone-warn .k-val{color:var(--warn)}
+.kpi.tone-info:before{background:var(--info)} .kpi.tone-info .k-val{color:var(--info)}
+.kpi.tone-danger:before{background:var(--danger)} .kpi.tone-danger .k-val{color:var(--danger)}
+.kpi.tone-mute:before{background:var(--mute)} .kpi.tone-mute .k-val{color:var(--mute)}
+
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);margin-bottom:18px}
+.filters{padding:16px 18px}
+.filter-row{display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap}
+.filter-row + .filter-row{margin-top:13px;padding-top:13px;border-top:1px dashed var(--line)}
+.f-label{font-size:12px;color:var(--ink-2);min-width:74px;padding-top:6px;font-weight:550;flex-shrink:0}
+.chips{display:flex;gap:6px;flex-wrap:wrap;flex:1;align-items:center;min-width:240px}
+.chip{padding:4px 11px;border-radius:999px;border:1px solid var(--line);background:#fcfbf8;color:var(--ink-2);
+  font-size:12px;transition:.14s;user-select:none}
+.chip:hover{border-color:var(--gold);color:var(--gold-deep)}
+.chip.on{background:var(--gold-soft);border-color:var(--gold);color:var(--gold-deep);font-weight:600}
+.date-tabs{display:flex;gap:5px;flex-wrap:wrap}
+.date-tabs .chip{border-radius:6px}
+.date-custom{display:flex;align-items:center;gap:6px;margin-left:4px;flex-wrap:wrap}
+.date-custom input[type=date]{padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:#fcfbf8;font-size:12px}
+.filter-spacer{flex:1}
+.search-box{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:7px;padding:0 10px;background:#fcfbf8;min-width:210px}
+.search-box input{border:0;background:transparent;outline:none;padding:7px 0;width:100%;font-size:13px}
+.search-box span{color:var(--ink-3);font-size:13px}
+
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:0 18px 14px}
+.toolbar-left{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.toolbar-right{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.count-text{font-size:12.5px;color:var(--ink-2)}
+.count-text b{color:var(--ink);font-weight:650}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:#fcfbf8}
+.seg button{border:0;background:transparent;padding:6px 12px;font-size:12.5px;color:var(--ink-2)}
+.seg button + button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--gold-soft);color:var(--gold-deep);font-weight:600}
+
+.table-scroll{overflow-x:auto;border-top:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;min-width:1100px}
+th{text-align:left;font-size:12px;font-weight:600;color:var(--ink-2);background:#fcfbf8;padding:10px 12px;
+  border-bottom:1px solid var(--line);white-space:nowrap;position:sticky;top:0}
+td{padding:11px 12px;border-bottom:1px solid var(--line-2);font-size:13px;vertical-align:middle}
+tbody tr{transition:background .12s;cursor:pointer}
+tbody tr:hover{background:#fdfaf3}
+tbody tr:last-child td{border-bottom:0}
+.col-id{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;color:var(--gold-deep);white-space:nowrap}
+.col-title{font-weight:600;max-width:320px;min-width:190px}
+.col-title .t-main{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.col-title .t-sub{display:block;font-size:11.5px;color:var(--ink-3);font-weight:400;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.col-date{white-space:nowrap;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.overdue{color:var(--danger);font-weight:600}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;font-size:11.5px;white-space:nowrap;font-weight:550}
+.badge .dot{width:5px;height:5px;border-radius:50%;background:currentColor}
+.b-review{background:var(--mute-bg);color:var(--mute)}
+.b-plan{background:var(--info-bg);color:var(--info)}
+.b-dev{background:var(--gold-soft);color:var(--gold-deep)}
+.b-check{background:#f2eef8;color:#6f5a8c}
+.b-done{background:var(--ok-bg);color:var(--ok)}
+.b-hold{background:var(--warn-bg);color:var(--warn)}
+.b-close{background:#efeeec;color:#7d7871}
+.p0{background:var(--danger-bg);color:var(--danger)}
+.p1{background:var(--warn-bg);color:var(--warn)}
+.p2{background:var(--info-bg);color:var(--info)}
+.p3{background:var(--mute-bg);color:var(--mute)}
+.tag{display:inline-block;padding:2px 8px;border:1px solid var(--line);border-radius:5px;background:#fcfbf8;
+  font-size:11.5px;color:var(--ink-2);margin:0 4px 3px 0}
+.empty{padding:48px 20px;text-align:center;color:var(--ink-3)}
+.empty .e-title{font-size:15px;color:var(--ink-2);font-weight:600;margin-bottom:6px}
+
+.board{display:flex;gap:14px;overflow-x:auto;padding:0 18px 18px;align-items:flex-start}
+.board-col{min-width:250px;flex:1;background:#fcfbf8;border:1px solid var(--line);border-radius:9px;padding:10px}
+.board-head{display:flex;justify-content:space-between;align-items:center;padding:4px 6px 10px;border-bottom:1px solid var(--line);margin-bottom:10px}
+.board-head .bh-title{font-size:13px;font-weight:650;display:flex;align-items:center;gap:7px}
+.board-head .bh-num{font-size:12px;color:var(--ink-3);background:#fff;border:1px solid var(--line);border-radius:99px;padding:0 8px}
+.card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:11px 12px;margin-bottom:9px;cursor:pointer;transition:.14s}
+.card:hover{border-color:var(--gold);box-shadow:0 3px 12px rgba(201,169,98,.12)}
+.card .c-top{display:flex;justify-content:space-between;gap:6px;align-items:center;margin-bottom:6px}
+.card .c-title{font-weight:600;font-size:13px;line-height:1.45;margin-bottom:8px}
+.card .c-meta{display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;color:var(--ink-3)}
+
+.overlay{position:fixed;inset:0;background:rgba(41,37,31,.32);backdrop-filter:blur(2px);z-index:50;opacity:0;pointer-events:none;transition:.2s}
+.overlay.show{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(620px,96vw);background:#fff;z-index:60;
+  box-shadow:-8px 0 32px rgba(41,37,31,.12);transform:translateX(102%);transition:transform .24s ease;
+  display:flex;flex-direction:column}
+.drawer.show{transform:translateX(0)}
+.drawer-head{padding:18px 22px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.drawer-head h2{margin:0;font-size:17px;font-weight:650;line-height:1.4}
+.drawer-body{padding:20px 22px 30px;overflow-y:auto;flex:1}
+.drawer-foot{padding:12px 22px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;background:#fcfbf8}
+.detail-group{margin-bottom:20px}
+.detail-group h3{font-size:12px;color:var(--gold-deep);letter-spacing:.6px;margin:0 0 10px;padding-bottom:6px;border-bottom:1px solid var(--gold-line);font-weight:650}
+.kv-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px}
+.kv-grid.single{grid-template-columns:1fr}
+.kv .k{font-size:11.5px;color:var(--ink-3);margin-bottom:2px}
+.kv .v{font-size:13px;color:var(--ink);word-break:break-word;white-space:pre-wrap}
+.kv.full{grid-column:1/-1}
+.timeline{border-left:2px solid var(--gold-line);padding-left:14px;margin-left:4px}
+.tl-item{position:relative;margin-bottom:12px;font-size:12.5px}
+.tl-item:before{content:"";position:absolute;left:-19px;top:5px;width:8px;height:8px;border-radius:50%;
+  background:#fff;border:2px solid var(--gold)}
+.tl-meta{color:var(--ink-3);font-size:11.5px}
+.tl-text{color:var(--ink-2);margin-top:2px;white-space:pre-wrap}
+.status-actions{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+
+.modal{position:fixed;inset:0;z-index:70;display:none;align-items:center;justify-content:center;padding:20px}
+.modal.show{display:flex}
+.modal-card{background:#fff;border:1px solid var(--line);border-radius:12px;width:min(860px,96vw);max-height:92vh;
+  display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(41,37,31,.2)}
+.modal-head{padding:16px 22px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+.modal-head h2{margin:0;font-size:17px;font-weight:650}
+.modal-body{padding:18px 22px;overflow-y:auto;flex:1}
+.modal-foot{padding:12px 22px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px;background:#fcfbf8}
+.form-section{margin-bottom:20px}
+.form-section h3{font-size:12px;color:var(--gold-deep);letter-spacing:.6px;margin:0 0 12px;padding-bottom:6px;border-bottom:1px solid var(--gold-line)}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
+.field{display:flex;flex-direction:column;gap:5px}
+.field.full{grid-column:1/-1}
+.field label{font-size:12px;color:var(--ink-2);font-weight:550}
+.field label .req{color:var(--danger);margin-left:2px}
+.field input,.field select,.field textarea{border:1px solid var(--line);border-radius:7px;padding:8px 10px;
+  background:#fcfbf8;outline:none;transition:border .15s;font-size:13px;width:100%}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--gold);background:#fff}
+.field textarea{resize:vertical;min-height:76px}
+.field .hint{font-size:11px;color:var(--ink-3)}
+.form-error{background:var(--danger-bg);color:var(--danger);border-radius:7px;padding:8px 12px;font-size:12.5px;margin-bottom:12px;display:none}
+.form-error.show{display:block}
+.dict-table{width:100%;min-width:0;font-size:12.5px}
+.dict-table th,.dict-table td{padding:8px 10px}
+.dict-table td:first-child{font-weight:600;white-space:nowrap}
+.dict-table td:nth-child(2){color:var(--gold-deep);white-space:nowrap}
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;
+  padding:9px 18px;border-radius:8px;font-size:13px;z-index:90;opacity:0;pointer-events:none;transition:.2s;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.footnote{margin-top:20px;text-align:center;color:var(--ink-3);font-size:11.5px}
+
+@media(max-width:980px){
+  .wrap{padding:18px 16px 40px}
+  .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .form-grid,.kv-grid{grid-template-columns:1fr}
+  .board-col{min-width:230px}
+}
+@media(max-width:600px){
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .f-label{min-width:100%}
+  .search-box{width:100%}
+  h1{font-size:19px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div>
+      <div class="brand">
+        <div class="brand-mark">优</div>
+        <div>
+          <h1>独立优化项 · 需求与开发记录</h1>
+          <p class="sub">一条记录对应一个独立优化项 · 覆盖「提出 → 排期 → 开发 → 验收 → 留痕」全链路</p>
+        </div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="btn" id="btnDict">字段填写说明</button>
+      <button class="btn" id="btnImport">导入表格</button>
+      <button class="btn" id="btnExport">导出表格</button>
+      <button class="btn btn-primary" id="btnAdd">＋ 新增优化项</button>
+      <input type="file" id="fileImport" accept=".csv,text/csv" style="display:none">
+    </div>
+  </header>
+
+  <div class="demo-bar" id="demoBar">
+    <div><strong>演示数据说明：</strong>当前列表含示例条目，仅用于展示填写样式与流转效果，不代表实际业务记录。正式使用前可一键清空。</div>
+    <button class="btn btn-sm" id="btnClearDemo">清空示例条目</button>
+  </div>
+
+  <section class="kpis" id="kpis"></section>
+
+  <section class="panel filters">
+    <div class="filter-row">
+      <div class="f-label">提出日期</div>
+      <div class="chips" id="dateTabs">
+        <span class="chip on" data-range="all">全部</span>
+        <span class="chip" data-range="7">近 7 天</span>
+        <span class="chip" data-range="30">近 30 天</span>
+        <span class="chip" data-range="90">近 90 天</span>
+        <span class="chip" data-range="custom">自定义</span>
+        <span class="date-custom" id="dateCustom" style="display:none">
+          <input type="date" id="dateFrom"> <span>至</span> <input type="date" id="dateTo">
+        </span>
+      </div>
+      <div class="filter-spacer"></div>
+      <label class="search-box"><span>⌕</span><input id="kw" placeholder="搜索标题、描述、编号、人员"></label>
+    </div>
+    <div class="filter-row">
+      <div class="f-label">所属分类</div>
+      <div class="chips" id="catChips"></div>
+    </div>
+    <div class="filter-row">
+      <div class="f-label">当前状态</div>
+      <div class="chips" id="statusChips"></div>
+    </div>
+    <div class="filter-row">
+      <div class="f-label">优先级</div>
+      <div class="chips" id="priChips"></div>
+    </div>
+    <div class="filter-row" id="ownerRow" style="display:none">
+      <div class="f-label">承接开发</div>
+      <div class="chips" id="devChips"></div>
+      <button class="btn btn-ghost btn-sm" id="btnReset">重置全部筛选</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="toolbar">
+      <div class="toolbar-left">
+        <div class="seg" id="viewSeg">
+          <button class="on" data-view="table">清单视图</button>
+          <button data-view="board">状态看板</button>
+        </div>
+        <span class="count-text" id="countText"></span>
+      </div>
+      <div class="toolbar-right">
+        <span class="count-text">筛选口径：按提出日期与所选分类实时重算</span>
+      </div>
+    </div>
+    <div id="tableView" class="table-scroll">
+      <table>
+        <thead><tr>
+          <th style="width:112px">编号</th>
+          <th>优化项</th>
+          <th style="width:112px">分类</th>
+          <th style="width:74px">优先级</th>
+          <th style="width:92px">提出人</th>
+          <th style="width:92px">承接开发</th>
+          <th style="width:100px">状态</th>
+          <th style="width:112px">计划完成</th>
+          <th style="width:96px">验收结论</th>
+        </tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+      <div class="empty" id="emptyBox" style="display:none">
+        <div class="e-title">当前筛选条件下没有记录</div>
+        <div>可调整日期或分类筛选，或点击右上角「新增优化项」登记一条。</div>
+      </div>
+    </div>
+    <div id="boardView" class="board" style="display:none"></div>
+  </section>
+
+  <div class="footnote">记录以本机浏览器保存，可随时导出表格同步至团队共享文档</div>
+</div>
+
+<div class="overlay" id="overlay"></div>
+
+<aside class="drawer" id="drawer">
+  <div class="drawer-head">
+    <div>
+      <div id="dId" class="col-id" style="margin-bottom:4px"></div>
+      <h2 id="dTitle"></h2>
+    </div>
+    <button class="btn btn-sm btn-ghost" id="btnCloseDrawer">✕ 关闭</button>
+  </div>
+  <div class="drawer-body" id="drawerBody"></div>
+  <div class="drawer-foot">
+    <button class="btn btn-sm btn-danger" id="btnDelete">删除记录</button>
+    <button class="btn btn-sm" id="btnAddLog">追加一条记录</button>
+    <button class="btn btn-sm btn-primary" id="btnEdit">编辑</button>
+  </div>
+</aside>
+
+<div class="modal" id="formModal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2 id="formTitle">新增优化项</h2>
+      <button class="btn btn-sm btn-ghost" id="btnCloseForm">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-error" id="formError"></div>
+      <form id="recordForm" autocomplete="off">
+        <div class="form-section">
+          <h3>一、标识与来源</h3>
+          <div class="form-grid">
+            <div class="field"><label>编号</label><input name="id" id="fId" placeholder="留空自动生成，如 OPT-2026-001"><span class="hint">唯一识别，导出后仍可对应原条目</span></div>
+            <div class="field"><label>提出日期<span class="req">*</span></label><input name="createdAt" type="date" required></div>
+            <div class="field"><label>需求提出人<span class="req">*</span></label><input name="requester" placeholder="姓名或团队" required></div>
+            <div class="field"><label>来源出处</label><input name="source" placeholder="如：独立优化项清单 / 会议纪要 / 复盘"></div>
+            <div class="field"><label>所属分类<span class="req">*</span></label><select name="category" id="fCategory" required></select></div>
+            <div class="field"><label>影响范围</label><input name="scope" placeholder="涉及的页面、模块或环节，多个用顿号分隔"></div>
+          </div>
+        </div>
+        <div class="form-section">
+          <h3>二、需求内容</h3>
+          <div class="form-grid">
+            <div class="field full"><label>优化项标题<span class="req">*</span></label><input name="title" placeholder="一句话说清要优化什么" required></div>
+            <div class="field full"><label>现状与需求描述<span class="req">*</span></label><textarea name="description" placeholder="当前做法、遇到的问题、为什么需要优化" required></textarea></div>
+            <div class="field full"><label>期望效果 / 验收标准<span class="req">*</span></label><textarea name="acceptance" placeholder="尽量可量化或可判定，用于后续验收，例如：筛选后 3 秒内出结果、字段完整无缺口" required></textarea></div>
+            <div class="field"><label>优先级<span class="req">*</span></label><select name="priority" id="fPriority" required></select></div>
+            <div class="field"><label>当前状态<span class="req">*</span></label><select name="status" id="fStatus" required></select></div>
+          </div>
+        </div>
+        <div class="form-section">
+          <h3>三、开发与排期</h3>
+          <div class="form-grid">
+            <div class="field"><label>承接开发</label><input name="developer" placeholder="姓名或团队"></div>
+            <div class="field"><label>计划完成</label><input name="dueDate" type="date"></div>
+            <div class="field"><label>预估工时（人日）</label><input name="estDays" type="number" min="0" step="0.5" placeholder="如 1.5"></div>
+            <div class="field"><label>实际工时（人日）</label><input name="actDays" type="number" min="0" step="0.5" placeholder="完成后填写"></div>
+            <div class="field"><label>实际完成</label><input name="doneDate" type="date"></div>
+            <div class="field"><label>生效 / 上线日期</label><input name="liveDate" type="date"></div>
+            <div class="field full"><label>实现方案 / 关键改动说明</label><textarea name="solution" placeholder="采取的方案、改动位置、需协同的事项"></textarea></div>
+          </div>
+        </div>
+        <div class="form-section">
+          <h3>四、验收与备注</h3>
+          <div class="form-grid">
+            <div class="field"><label>验收人</label><input name="reviewer" placeholder="姓名"></div>
+            <div class="field"><label>验收日期</label><input name="reviewDate" type="date"></div>
+            <div class="field"><label>验收结论</label><select name="reviewResult" id="fReviewResult"></select></div>
+            <div class="field"><label>备注</label><input name="remarks" placeholder="补充说明、风险或依赖"></div>
+          </div>
+        </div>
+      </form>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" id="btnCancelForm">取消</button>
+      <button class="btn btn-primary" id="btnSaveForm">保存记录</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="dictModal">
+  <div class="modal-card" style="width:min(760px,96vw)">
+    <div class="modal-head"><h2>字段填写说明</h2><button class="btn btn-sm btn-ghost" id="btnCloseDict">✕</button></div>
+    <div class="modal-body">
+      <p style="margin:0 0 14px;color:var(--ink-2);font-size:13px">统一填写口径，便于后续按分类、状态、开发负责人检索；带 <span style="color:var(--danger)">*</span> 为必填项。</p>
+      <table class="dict-table">
+        <thead><tr><th style="width:130px">字段</th><th style="width:120px">所属分组</th><th>填写口径与作用</th></tr></thead>
+        <tbody id="dictBody"></tbody>
+      </table>
+    </div>
+    <div class="modal-foot"><button class="btn btn-primary" id="btnDictOk">知道了</button></div>
+  </div>
+</div>
+
+<div class="modal" id="logModal">
+  <div class="modal-card" style="width:min(520px,96vw)">
+    <div class="modal-head"><h2>追加一条记录</h2><button class="btn btn-sm btn-ghost" id="btnCloseLog">✕</button></div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="field"><label>记录人</label><input id="logOperator" placeholder="姓名"></div>
+        <div class="field"><label>记录日期</label><input id="logDate" type="date"></div>
+        <div class="field full"><label>记录内容<span class="req">*</span></label><textarea id="logText" placeholder="如：与需求方确认验收口径、延期原因、方案调整、沟通结论"></textarea></div>
+      </div>
+    </div>
+    <div class="modal-foot"><button class="btn" id="btnCancelLog">取消</button><button class="btn btn-primary" id="btnSaveLog">追加</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+  const STORE_KEY = "ito.optimization.records.v1";
+  const CATS = ["页面与交互","数据与指标","流程与权限","性能与稳定性","内容与展示","其他"];
+  const STATUSES = ["待评审","已排期","开发中","待验收","已完成","暂缓","已关闭"];
+  const PRIS = ["P0 紧急","P1 高","P2 中","P3 低"];
+  const RESULTS = ["未验收","通过","不通过","待复验"];
+  const STATUS_CLASS = {"待评审":"b-review","已排期":"b-plan","开发中":"b-dev","待验收":"b-check","已完成":"b-done","暂缓":"b-hold","已关闭":"b-close"};
+  const PRI_CLASS = {"P0 紧急":"p0","P1 高":"p1","P2 中":"p2","P3 低":"p3"};
+  const BOARD_COLS = ["待评审","已排期","开发中","待验收","已完成","暂缓","已关闭"];
+  const FIELDS = [
+    ["id","标识与来源","唯一编号；新增时留空自动顺延，用于跨表格对应原条目"],
+    ["createdAt","标识与来源","需求提出日期，也是日期区间筛选的依据"],
+    ["requester","标识与来源","提出优化的人或团队，便于回溯需求出处"],
+    ["source","标识与来源","提出来源，如独立优化项清单、会议纪要、业务复盘"],
+    ["category","标识与来源","归属分类，用于分类多选筛选与分组统计"],
+    ["scope","标识与来源","涉及的页面、模块或业务环节"],
+    ["title","需求内容","一句话概括优化项，必须可作为独立条目被检索"],
+    ["description","需求内容","现状、问题与优化诉求，说明为什么做"],
+    ["acceptance","需求内容","可判定的验收标准，是「做没做完」的唯一依据"],
+    ["priority","需求内容","优先级：P0 紧急 / P1 高 / P2 中 / P3 低"],
+    ["status","需求内容","流转状态：待评审→已排期→开发中→待验收→已完成；暂缓、已关闭为终止态"],
+    ["developer","开发与排期","承接开发负责人，用于按人筛选待办"],
+    ["dueDate","开发与排期","约定完成日期；未完成且已过期时在清单中标红"],
+    ["estDays","开发与排期","评估投入的人日，用于排期参考"],
+    ["actDays","开发与排期","实际投入人日，完成后补填，用于复盘"],
+    ["doneDate","开发与排期","开发实际完成日期"],
+    ["liveDate","开发与排期","改动生效或上线日期"],
+    ["solution","开发与排期","实现方案、关键改动与协同事项"],
+    ["reviewer","验收与备注","执行验收的人，建议与提出人分离"],
+    ["reviewDate","验收与备注","验收执行日期"],
+    ["reviewResult","验收与备注","验收结论：通过 / 不通过 / 待复验"],
+    ["remarks","验收与备注","风险、依赖或其它补充说明"]
+  ];
+  const CSV_COLS = FIELDS.map(f=>f[0]);
+  function labelOf(k){
+    const m = {
+      id:"编号",createdAt:"提出日期",requester:"需求提出人",source:"来源出处",category:"所属分类",scope:"影响范围",
+      title:"优化项标题",description:"现状与需求描述",acceptance:"期望效果/验收标准",priority:"优先级",status:"当前状态",
+      developer:"承接开发",dueDate:"计划完成",estDays:"预估工时(人日)",actDays:"实际工时(人日)",doneDate:"实际完成",
+      liveDate:"生效/上线日期",solution:"实现方案/关键改动说明",reviewer:"验收人",reviewDate:"验收日期",
+      reviewResult:"验收结论",remarks:"备注"
+    };
+    return m[k] || k;
+  }
+
+  const today = () => {
+    const d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+  };
+  const shiftDays = n => {
+    const d = new Date(); d.setDate(d.getDate()-n);
+    return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+  };
+  const esc = v => String(v==null?"":v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const $ = s => document.querySelector(s);
+  const $$ = s => Array.from(document.querySelectorAll(s));
+
+  function demoRecords(){
+    const t = today();
+    const d = n => shiftDays(n);
+    return [
+      {id:"OPT-示范-001",createdAt:d(2),requester:"业务方（示例）",source:"独立优化项清单（示例）",category:"数据与指标",scope:"业绩看板 / 筛选栏",
+       title:"【示例】筛选后指标随日期区间重算",description:"示例文本：当前切换日期区间后部分汇总数字未同步变化，需要口径一致。",
+       acceptance:"示例标准：切换全部/近7天/近30天/自定义后，所有区间类指标均重新计算并显示当前口径。",
+       priority:"P1 高",status:"开发中",developer:"开发甲（示例）",dueDate:d(-3),estDays:2,actDays:"",doneDate:"",liveDate:"",
+       solution:"示例：将汇总口径下沉到实体×日粒度后按区间聚合。",reviewer:"",reviewDate:"",reviewResult:"未验收",remarks:"",
+       demo:true,logs:[{time:d(2)+" 10:20",operator:"业务方（示例）",text:"创建记录并确认验收口径"}]},
+      {id:"OPT-示范-002",createdAt:d(5),requester:"运营（示例）",source:"独立优化项清单（示例）",category:"页面与交互",scope:"列表页 / 详情面板",
+       title:"【示例】列表增加自定义分类多选筛选",description:"示例文本：现有筛选只能单选，无法按多个分类组合查看。",
+       acceptance:"示例标准：支持任意分类多选组合，结果与日期区间、关键词同时生效，可一键重置。",
+       priority:"P2 中",status:"待验收",developer:"开发乙（示例）",dueDate:d(-1),estDays:1.5,actDays:1.5,doneDate:d(-1),liveDate:"",
+       solution:"示例：筛选状态按页面独立保存，避免跨页串口径。",reviewer:"业务方（示例）",reviewDate:"",reviewResult:"未验收",remarks:"",
+       demo:true,logs:[{time:d(5)+" 14:00",operator:"运营（示例）",text:"提出需求"},{time:d(1)+" 17:30",operator:"开发乙（示例）",text:"开发完成，提交验收"}]},
+      {id:"OPT-示范-003",createdAt:d(12),requester:"业务方（示例）",source:"复盘纪要（示例）",category:"流程与权限",scope:"记录表单 / 状态流转",
+       title:"【示例】需求变更自动保留历史留痕",description:"示例文本：需求调整后原结论无法追溯，容易反复确认。",
+       acceptance:"示例标准：每次字段修改与状态推进自动形成一条时间线记录，包含日期、操作人与变更摘要。",
+       priority:"P1 高",status:"已完成",developer:"开发甲（示例）",dueDate:d(-6),estDays:1,actDays:1,doneDate:d(-7),liveDate:d(-6),
+       solution:"示例：在保存时对比变更前后字段，生成差异摘要写入记录。",reviewer:"业务方（示例）",reviewDate:d(-6),reviewResult:"通过",remarks:"",
+       demo:true,logs:[{time:d(12)+" 09:40",operator:"业务方（示例）",text:"创建记录"},{time:d(6)+" 11:00",operator:"业务方（示例）",text:"验收通过并生效"}]},
+      {id:"OPT-示范-004",createdAt:d(18),requester:"数据组（示例）",source:"独立优化项清单（示例）",category:"性能与稳定性",scope:"数据加载",
+       title:"【示例】大数据量下首次打开等待时间优化",description:"示例文本：条目增多后首次加载有明显等待，影响日常查阅。",
+       acceptance:"示例标准：常规使用规模下打开与筛选操作响应流畅，无卡顿。",
+       priority:"P2 中",status:"已排期",developer:"开发丙（示例）",dueDate:d(-2),estDays:3,actDays:"",doneDate:"",liveDate:"",
+       solution:"",reviewer:"",reviewDate:"",reviewResult:"未验收",remarks:"示例条目：用于展示逾期标红效果",
+       demo:true,logs:[{time:d(18)+" 16:10",operator:"数据组（示例）",text:"创建记录并排期"}]},
+      {id:"OPT-示范-005",createdAt:d(34),requester:"运营（示例）",source:"独立优化项清单（示例）",category:"内容与展示",scope:"导出表格",
+       title:"【示例】支持导出表格供团队共享",description:"示例文本：记录需要同步给团队在共享文档中继续维护。",
+       acceptance:"示例标准：导出文件包含全部字段的中文表头，可直接被常见表格软件打开且中文不乱码。",
+       priority:"P3 低",status:"待评审",developer:"",dueDate:"",estDays:"",actDays:"",doneDate:"",liveDate:"",
+       solution:"",reviewer:"",reviewDate:"",reviewResult:"未验收",remarks:"",
+       demo:true,logs:[{time:d(34)+" 10:00",operator:"运营（示例）",text:"创建记录，待评审排期"}]},
+      {id:"OPT-示范-006",createdAt:d(45),requester:"业务方（示例）",source:"会议纪要（示例）",category:"其他",scope:"口径说明",
+       title:"【示例】统一状态枚举与验收口径",description:"示例文本：不同人对状态理解不一致，导致进度统计失真。",
+       acceptance:"示例标准：状态选项固定，验收结论固定，字段填写说明对团队可见。",
+       priority:"P3 低",status:"暂缓",developer:"",dueDate:"",estDays:"",actDays:"",doneDate:"",liveDate:"",
+       solution:"",reviewer:"",reviewDate:"",reviewResult:"未验收",remarks:"示例条目：用于展示暂缓态",
+       demo:true,logs:[{time:d(45)+" 15:20",operator:"业务方（示例）",text:"创建记录，因依赖口径评审暂缓"}]}
+    ];
+  }
+
+  let records = load();
+  let filters = {range:"all", from:"", to:"", cats:new Set(), statuses:new Set(), pris:new Set(), devs:new Set(), kw:""};
+  let view = "table";
+  let editingId = null;
+  let detailId = null;
+
+  function load(){
+    try{
+      const raw = localStorage.getItem(STORE_KEY);
+      if(raw){ const arr = JSON.parse(raw); if(Array.isArray(arr)) return arr; }
+    }catch(e){}
+    return demoRecords();
+  }
+  function save(){
+    try{ localStorage.setItem(STORE_KEY, JSON.stringify(records)); }
+    catch(e){ toast("本机保存失败，请导出表格留存"); }
+    renderDemoBar();
+  }
+  function toast(msg){
+    const el = $("#toast"); el.textContent = msg; el.classList.add("show");
+    clearTimeout(toast._t); toast._t = setTimeout(()=>el.classList.remove("show"), 2400);
+  }
+  function nextId(){
+    let max = 0;
+    records.forEach(r=>{
+      const m = /^OPT-(\d{4})-(\d+)$/.exec(r.id||"");
+      if(m) max = Math.max(max, parseInt(m[2],10));
+    });
+    return "OPT-" + new Date().getFullYear() + "-" + String(max+1).padStart(3,"0");
+  }
+  function isOverdue(r){
+    return r.dueDate && !["已完成","已关闭"].includes(r.status) && r.dueDate < today();
+  }
+  function filtered(){
+    const kw = filters.kw.trim().toLowerCase();
+    const f = filters;
+    return records.filter(r=>{
+      if(f.range !== "all"){
+        const lo = f.range === "custom" ? (f.from || "0000-01-01") : shiftDays(parseInt(f.range,10));
+        const hi = f.range === "custom" ? (f.to || "9999-12-31") : "9999-12-31";
+        if(!r.createdAt || r.createdAt < lo || r.createdAt > hi) return false;
+      }
+      if(f.cats.size && !f.cats.has(r.category)) return false;
+      if(f.statuses.size && !f.statuses.has(r.status)) return false;
+      if(f.pris.size && !f.pris.has(r.priority)) return false;
+      if(f.devs.size && !f.devs.has(r.developer || "未分配")) return false;
+      if(kw){
+        const hay = [r.id,r.title,r.description,r.requester,r.developer,r.source,r.scope,r.solution,r.remarks].join(" ").toLowerCase();
+        if(!hay.includes(kw)) return false;
+      }
+      return true;
+    }).sort((a,b)=> (b.createdAt||"").localeCompare(a.createdAt||"") || (b.id||"").localeCompare(a.id||""));
+  }
+
+  function renderDemoBar(){
+    $("#demoBar").classList.toggle("hide", !records.some(r=>r.demo));
+  }
+  function renderKpis(list){
+    const done = list.filter(r=>r.status==="已完成").length;
+    const review = list.filter(r=>r.status==="待评审").length;
+    const dev = list.filter(r=>r.status==="开发中").length;
+    const check = list.filter(r=>r.status==="待验收").length;
+    const over = list.filter(isOverdue).length;
+    const items = [
+      ["当前口径总数", list.length, ""],
+      ["待评审", review, "tone-mute"],
+      ["开发中", dev, "tone-info"],
+      ["待验收", check, ""],
+      ["已完成", done, "tone-ok"],
+      ["已逾期", over, "tone-danger"]
+    ];
+    $("#kpis").innerHTML = items.map(x=>
+      '<div class="kpi '+x[2]+'"><div class="k-label">'+x[0]+'</div><div class="k-val">'+x[1]+'</div></div>'
+    ).join("");
+  }
+  function renderChips(){
+    const devs = Array.from(new Set(records.map(r=>r.developer || "未分配"))).sort();
+    const rows = [
+      ["catChips", CATS, filters.cats],
+      ["statusChips", STATUSES, filters.statuses],
+      ["priChips", PRIS, filters.pris],
+      ["devChips", devs, filters.devs]
+    ];
+    rows.forEach(([sel, opts, set])=>{
+      const box = $( "#" + sel );
+      if(sel === "devChips"){
+        $("#ownerRow").style.display = devs.length ? "flex" : "none";
+      }
+      box.innerHTML = opts.map(o=>
+        '<span class="chip '+(set.has(o)?"on":"")+'" data-val="'+esc(o)+'">'+esc(o)+'</span>'
+      ).join("");
+    });
+  }
+  function badge(status){
+    return '<span class="badge '+(STATUS_CLASS[status]||"b-review")+'"><span class="dot"></span>'+esc(status)+'</span>';
+  }
+  function renderTable(list){
+    $("#countText").innerHTML = "共 <b>"+list.length+"</b> 条记录（总计 "+records.length+" 条）";
+    if(!list.length){ $("#emptyBox").style.display="block"; $("#tbody").innerHTML=""; return; }
+    $("#emptyBox").style.display="none";
+    $("#tbody").innerHTML = list.map(r=>{
+      const sub = r.acceptance ? "验收：" + r.acceptance : (r.description || "");
+      return '<tr data-id="'+esc(r.id)+'">'+
+        '<td class="col-id">'+esc(r.id)+'</td>'+
+        '<td class="col-title"><span class="t-main">'+esc(r.title)+'</span><span class="t-sub">'+esc(sub)+'</span></td>'+
+        '<td><span class="tag">'+esc(r.category)+'</span></td>'+
+        '<td><span class="badge '+(PRI_CLASS[r.priority]||"p3")+'">'+esc(r.priority||"")+'</span></td>'+
+        '<td>'+esc(r.requester)+'</td>'+
+        '<td>'+esc(r.developer || "—")+'</td>'+
+        '<td>'+badge(r.status)+'</td>'+
+        '<td class="col-date '+(isOverdue(r)?"overdue":"")+'">'+esc(r.dueDate || "—")+(isOverdue(r)?" ·逾期":"")+'</td>'+
+        '<td>'+esc(r.reviewResult && r.reviewResult!=="未验收" ? r.reviewResult : "—")+'</td>'+
+      '</tr>';
+    }).join("");
+  }
+  function renderBoard(list){
+    $("#countText").innerHTML = "共 <b>"+list.length+"</b> 条记录（总计 "+records.length+" 条）";
+    $("#boardView").innerHTML = BOARD_COLS.map(st=>{
+      const arr = list.filter(r=>r.status===st);
+      return '<div class="board-col"><div class="board-head"><span class="bh-title">'+badge(st)+'</span><span class="bh-num">'+arr.length+'</span></div>'+
+        (arr.length ? arr.map(r=>
+          '<div class="card" data-id="'+esc(r.id)+'">'+
+            '<div class="c-top"><span class="col-id">'+esc(r.id)+'</span><span class="badge '+(PRI_CLASS[r.priority]||"p3")+'">'+esc(r.priority||"")+'</span></div>'+
+            '<div class="c-title">'+esc(r.title)+'</div>'+
+            '<div class="c-meta"><span>'+esc(r.category)+'</span><span>'+esc(r.developer||"待分配")+'</span>'+
+            '<span class="'+(isOverdue(r)?"overdue":"")+'">'+esc(r.dueDate ? "计划 "+r.dueDate : "未排期")+'</span></div>'+
+          '</div>'
+        ).join("") : '<div style="font-size:12px;color:var(--ink-3);padding:12px 6px">暂无记录</div>')+
+      '</div>';
+    }).join("");
+  }
+  function render(){
+    const list = filtered();
+    renderKpis(list);
+    renderChips();
+    if(view === "table") renderTable(list); else renderBoard(list);
+    if(detailId) renderDetail(detailId);
+  }
+
+  function renderDetail(id){
+    const r = records.find(x=>x.id===id);
+    if(!r){ closeDrawer(); return; }
+    $("#dId").textContent = r.id + (r.demo ? "  ·  示例条目" : "");
+    $("#dTitle").textContent = r.title;
+    const pair = (k,span)=> '<div class="kv'+(span?" full":"")+'"><div class="k">'+labelOf(k)+'</div><div class="v">'+esc(r[k]!==""&&r[k]!=null ? r[k] : "—")+'</div></div>';
+    const groups = [
+      ["一、标识与来源", '<div class="kv-grid">'+pair("id")+pair("createdAt")+pair("requester")+pair("source")+pair("category")+pair("scope")+'</div>'],
+      ["二、需求内容", '<div class="kv-grid">'+pair("title",true)+pair("description",true)+pair("acceptance",true)+pair("priority")+pair("status")+'</div>'],
+      ["三、开发与排期", '<div class="kv-grid">'+pair("developer")+pair("dueDate")+pair("estDays")+pair("actDays")+pair("doneDate")+pair("liveDate")+pair("solution",true)+'</div>'],
+      ["四、验收与备注", '<div class="kv-grid">'+pair("reviewer")+pair("reviewDate")+pair("reviewResult")+pair("remarks",true)+'</div>']
+    ];
+    const logs = (r.logs||[]).slice().reverse();
+    const actions = ["已排期","开发中","待验收","已完成"].filter(s=>s!==r.status)
+      .map(s=>'<button class="btn btn-sm" data-next="'+s+'">推进至 '+s+'</button>').join("");
+    $("#drawerBody").innerHTML =
+      '<div class="status-actions"><span style="font-size:12px;color:var(--ink-2);align-self:center;margin-right:4px">快捷流转：</span>'+actions+'</div>'+
+      groups.map(g=>'<div class="detail-group"><h3>'+g[0]+'</h3>'+g[1]+'</div>').join("")+
+      '<div class="detail-group"><h3>变更与沟通留痕</h3>'+
+        (logs.length ? '<div class="timeline">'+logs.map(l=>
+          '<div class="tl-item"><div class="tl-meta">'+esc(l.time||"")+' · '+esc(l.operator||"未署名")+'</div>'+
+          '<div class="tl-text">'+esc(l.text)+'</div></div>').join("")+'</div>'
+          : '<div style="font-size:12.5px;color:var(--ink-3)">暂无留痕；每次编辑或状态推进会自动记录。</div>')+
+      '</div>';
+  }
+  function openDrawer(id){ detailId=id; renderDetail(id); $("#drawer").classList.add("show"); $("#overlay").classList.add("show"); }
+  function closeDrawer(){ detailId=null; $("#drawer").classList.remove("show"); if(!$("#formModal").classList.contains("show") && !$("#dictModal").classList.contains("show") && !$("#logModal").classList.contains("show")) $("#overlay").classList.remove("show"); }
+  function addLog(r, text, operator){
+    const now = new Date();
+    const stamp = today() + " " + String(now.getHours()).padStart(2,"0") + ":" + String(now.getMinutes()).padStart(2,"0");
+    r.logs = r.logs || [];
+    r.logs.push({time:stamp, operator:operator || "未署名", text:text});
+  }
+  function diffText(old, cur){
+    const changes = [];
+    FIELDS.forEach(([k])=>{
+      if(k==="id") return;
+      const a = String(old[k]||""), b = String(cur[k]||"");
+      if(a !== b) changes.push(labelOf(k)+"：「"+(a||"空")+"」→「"+(b||"空")+"」");
+    });
+    return changes.length ? "更新字段：" + changes.join("；") : "保存记录（内容无变化）";
+  }
+
+  function fillSelects(){
+    $("#fCategory").innerHTML = CATS.map(c=>'<option>'+esc(c)+'</option>').join("");
+    $("#fPriority").innerHTML = PRIS.map(c=>'<option>'+esc(c)+'</option>').join("");
+    $("#fStatus").innerHTML = STATUSES.map(c=>'<option>'+esc(c)+'</option>').join("");
+    $("#fReviewResult").innerHTML = RESULTS.map(c=>'<option>'+esc(c)+'</option>').join("");
+    $("#dictBody").innerHTML = FIELDS.map(f=>'<tr><td>'+labelOf(f[0])+'</td><td>'+f[1]+'</td><td>'+f[2]+'</td></tr>').join("");
+  }
+  function openForm(id){
+    editingId = id || null;
+    const r = id ? records.find(x=>x.id===id) : null;
+    $("#formTitle").textContent = r ? "编辑优化项 · " + r.id : "新增优化项";
+    $("#formError").classList.remove("show");
+    const form = $("#recordForm"); form.reset();
+    if(r){
+      CSV_COLS.forEach(k=>{ if(form.elements[k]) form.elements[k].value = r[k] || ""; });
+    }else{
+      form.elements.createdAt.value = today();
+      form.elements.category.value = CATS[0];
+      form.elements.priority.value = "P2 中";
+      form.elements.status.value = "待评审";
+      form.elements.reviewResult.value = "未验收";
+      $("#fId").value = nextId();
+    }
+    $("#formModal").classList.add("show");
+    $("#overlay").classList.add("show");
+  }
+  function closeForm(){ $("#formModal").classList.remove("show"); if(!$("#drawer").classList.contains("show")) $("#overlay").classList.remove("show"); }
+  function submitForm(){
+    const form = $("#recordForm");
+    if(!form.reportValidity()) return;
+    const data = {};
+    CSV_COLS.forEach(k=>{ data[k] = (form.elements[k] ? String(form.elements[k].value||"").trim() : ""); });
+    if(!data.id) data.id = nextId();
+    if(records.some(r=>r.id===data.id && r.id!==editingId)){
+      const e = $("#formError"); e.textContent = "编号「"+data.id+"」已存在，请更换编号。"; e.classList.add("show"); return;
+    }
+    if(editingId){
+      const idx = records.findIndex(r=>r.id===editingId);
+      const old = Object.assign({}, records[idx]);
+      data.logs = old.logs || [];
+      data.demo = old.demo;
+      addLog(data, diffText(old, data), "编辑");
+      records[idx] = data;
+      toast("已保存修改并记录变更");
+    }else{
+      data.demo = false;
+      addLog(data, "创建记录", data.requester || "未署名");
+      records.push(data);
+      toast("已新增优化项");
+    }
+    save(); closeForm(); render();
+  }
+
+  function parseCSV(text){
+    const rows = []; let row = [], cell = "", q = false;
+    text = text.replace(/^\uFEFF/, "");
+    for(let i=0;i<text.length;i++){
+      const c = text[i];
+      if(q){
+        if(c === '"'){ if(text[i+1] === '"'){ cell += '"'; i++; } else q = false; }
+        else cell += c;
+      }else{
+        if(c === '"') q = true;
+        else if(c === ','){ row.push(cell); cell = ""; }
+        else if(c === '\n'){ row.push(cell.replace(/\r$/, "")); rows.push(row); row = []; cell = ""; }
+        else cell += c;
+      }
+    }
+    if(cell !== "" || row.length){ row.push(cell.replace(/\r$/, "")); rows.push(row); }
+    return rows.filter(r=>r.some(c=>c.trim()!==""));
+  }
+  function toCSV(rows){
+    return "\uFEFF" + rows.map(r=>r.map(c=>'"'+String(c==null?"":c).replace(/"/g,'""')+'"').join(",")).join("\r\n");
+  }
+  function exportCSV(){
+    const rows = [CSV_COLS.map(labelOf)];
+    records.slice().sort((a,b)=>(b.createdAt||"").localeCompare(a.createdAt||"")).forEach(r=>{
+      rows.push(CSV_COLS.map(k=>r[k]||""));
+    });
+    const blob = new Blob([toCSV(rows)], {type:"text/csv;charset=utf-8"});
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "独立优化项-需求开发记录.csv";
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(a.href);
+    toast("已导出 "+records.length+" 条记录");
+  }
+  function importCSV(file){
+    const reader = new FileReader();
+    reader.onload = () => {
+      try{
+        const rows = parseCSV(String(reader.result||""));
+        if(rows.length < 2) { toast("表格中没有可导入的记录"); return; }
+        const head = rows[0].map(h=>h.trim());
+        const idxMap = {};
+        head.forEach((h,i)=>{ const k = CSV_COLS.find(c=>labelOf(c)===h || c===h); if(k) idxMap[k]=i; });
+        if(idxMap.title == null) { toast("未找到「优化项标题」列，请使用导出的表格模板"); return; }
+        let added = 0, updated = 0;
+        for(let i=1;i<rows.length;i++){
+          const d = {};
+          CSV_COLS.forEach(k=>{ d[k] = idxMap[k]!=null ? (rows[i][idxMap[k]]||"").trim() : ""; });
+          if(!d.title) continue;
+          if(!d.id) d.id = nextId();
+          if(!d.createdAt) d.createdAt = today();
+          if(!d.status) d.status = "待评审";
+          if(!d.category) d.category = "其他";
+          if(!d.priority) d.priority = "P2 中";
+          if(!d.reviewResult) d.reviewResult = "未验收";
+          d.demo = false;
+          const pos = records.findIndex(r=>r.id===d.id);
+          if(pos >= 0){ const old = records[pos]; d.logs = old.logs||[]; addLog(d, diffText(old,d), "表格导入"); records[pos]=d; updated++; }
+          else { addLog(d, "表格导入", d.requester||"未署名"); records.push(d); added++; }
+        }
+        save(); render();
+        toast("导入完成：新增 "+added+" 条，更新 "+updated+" 条");
+      }catch(e){ toast("导入失败，请确认表格格式"); }
+    };
+    reader.readAsText(file, "UTF-8");
+  }
+
+  // 事件绑定
+  $("#btnAdd").addEventListener("click", ()=>openForm(null));
+  $("#btnExport").addEventListener("click", exportCSV);
+  $("#btnImport").addEventListener("click", ()=>$("#fileImport").click());
+  $("#fileImport").addEventListener("change", e=>{ if(e.target.files[0]) importCSV(e.target.files[0]); e.target.value=""; });
+  $("#btnClearDemo").addEventListener("click", ()=>{
+    records = records.filter(r=>!r.demo); save(); render(); toast("已清空示例条目");
+  });
+  $("#btnDict").addEventListener("click", ()=>{ $("#dictModal").classList.add("show"); $("#overlay").classList.add("show"); });
+  ["#btnCloseDict","#btnDictOk"].forEach(s=>$(s).addEventListener("click", ()=>{
+    $("#dictModal").classList.remove("show"); if(!$("#drawer").classList.contains("show")) $("#overlay").classList.remove("show");
+  }));
+  $("#btnCloseDrawer").addEventListener("click", closeDrawer);
+  $("#btnEdit").addEventListener("click", ()=>{ if(detailId) openForm(detailId); });
+  $("#btnDelete").addEventListener("click", ()=>{
+    const r = records.find(x=>x.id===detailId); if(!r) return;
+    if(!confirm("确认删除「"+r.id+" · "+r.title+"」？此操作不可撤销。")) return;
+    records = records.filter(x=>x.id!==detailId); save(); closeDrawer(); render(); toast("已删除记录");
+  });
+  $("#btnAddLog").addEventListener("click", ()=>{
+    $("#logOperator").value=""; $("#logDate").value=today(); $("#logText").value="";
+    $("#logModal").classList.add("show"); $("#overlay").classList.add("show");
+  });
+  ["#btnCloseLog","#btnCancelLog"].forEach(s=>$(s).addEventListener("click", ()=>{
+    $("#logModal").classList.remove("show"); if(!$("#drawer").classList.contains("show")) $("#overlay").classList.remove("show");
+  }));
+  $("#btnSaveLog").addEventListener("click", ()=>{
+    const txt = $("#logText").value.trim(); if(!txt){ toast("请填写记录内容"); return; }
+    const r = records.find(x=>x.id===detailId); if(!r) return;
+    addLog(r, txt, $("#logOperator").value.trim() || "未署名");
+    save(); renderDetail(detailId);
+    $("#logModal").classList.remove("show"); if(!$("#drawer").classList.contains("show")) $("#overlay").classList.remove("show");
+    toast("已追加留痕");
+  });
+  $("#btnCloseForm").addEventListener("click", closeForm);
+  $("#btnCancelForm").addEventListener("click", closeForm);
+  $("#btnSaveForm").addEventListener("click", submitForm);
+  $("#recordForm").addEventListener("submit", e=>{ e.preventDefault(); submitForm(); });
+  $("#overlay").addEventListener("click", ()=>{
+    closeDrawer(); closeForm();
+    $("#dictModal").classList.remove("show"); $("#logModal").classList.remove("show");
+    $("#overlay").classList.remove("show");
+  });
+  document.addEventListener("keydown", e=>{ if(e.key==="Escape"){ $("#overlay").click(); } });
+
+  $("#dateTabs").addEventListener("click", e=>{
+    const c = e.target.closest(".chip"); if(!c) return;
+    filters.range = c.dataset.range;
+    $$("#dateTabs .chip").forEach(x=>x.classList.toggle("on", x===c));
+    $("#dateCustom").style.display = filters.range==="custom" ? "flex" : "none";
+    render();
+  });
+  ["#dateFrom","#dateTo"].forEach(s=>$(s).addEventListener("change", e=>{
+    filters.from = $("#dateFrom").value; filters.to = $("#dateTo").value; render();
+  }));
+  $("#kw").addEventListener("input", e=>{ filters.kw = e.target.value; render(); });
+  [["#catChips","cats"],["#statusChips","statuses"],["#priChips","pris"],["#devChips","devs"]].forEach(([sel,key])=>{
+    $(sel).addEventListener("click", e=>{
+      const c = e.target.closest(".chip"); if(!c) return;
+      const v = c.dataset.val;
+      if(filters[key].has(v)) filters[key].delete(v); else filters[key].add(v);
+      render();
+    });
+  });
+  $("#btnReset").addEventListener("click", ()=>{
+    filters = {range:"all", from:"", to:"", cats:new Set(), statuses:new Set(), pris:new Set(), devs:new Set(), kw:""};
+    $$("#dateTabs .chip").forEach(x=>x.classList.toggle("on", x.dataset.range==="all"));
+    $("#dateCustom").style.display="none"; $("#dateFrom").value=""; $("#dateTo").value=""; $("#kw").value="";
+    render();
+  });
+  $("#viewSeg").addEventListener("click", e=>{
+    const b = e.target.closest("button"); if(!b) return;
+    view = b.dataset.view;
+    $$("#viewSeg button").forEach(x=>x.classList.toggle("on", x===b));
+    $("#tableView").style.display = view==="table" ? "block" : "none";
+    $("#boardView").style.display = view==="board" ? "flex" : "none";
+    render();
+  });
+  document.addEventListener("click", e=>{
+    const target = e.target.closest("[data-id]");
+    if(target && (target.tagName==="TR" || target.classList.contains("card"))) openDrawer(target.dataset.id);
+    const next = e.target.closest("[data-next]");
+    if(next && detailId){
+      const r = records.find(x=>x.id===detailId);
+      if(r){ const before=r.status; r.status=next.dataset.next; addLog(r,"状态推进：「"+before+"」→「"+r.status+"」","流转"); save(); render(); toast("状态已更新"); }
+    }
+  });
+
+  fillSelects(); render();
+})();
+</script>
+</body>
+</html>
