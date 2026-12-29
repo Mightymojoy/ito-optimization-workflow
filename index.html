@@ -200,6 +200,8 @@ button.mini:disabled{opacity:.45;cursor:default}
 <div id="lightbox"><img id="lightboxImg" alt=""></div>
 <script>
 const $ = id => document.getElementById(id);
+const SHARECODE = new URLSearchParams(location.search).get("sharecode") || "";
+const apiUrl = p => SHARECODE ? p + (p.includes("?") ? "&" : "?") + "sharecode=" + encodeURIComponent(SHARECODE) : p;
 let BASE_URL = "";
 const FLOW = ["待评审","已排期","开发中","待验收","已完成"];
 const ALL = FLOW.concat(["暂缓","已关闭"]);
@@ -259,7 +261,7 @@ $("f").onsubmit=async e=>{
   S.files.forEach(f=>fd.append("images",f,f.name));
   $("submitBtn").disabled=true; $("submitBtn").textContent="提交中";
   try{
-    const r=await fetch("/api/submit",{method:"POST",body:fd});
+    const r=await fetch(apiUrl("/api/submit"),{method:"POST",body:fd});
     const d=await r.json();
     if(d.ok){
       const rec=d.record||{};
@@ -284,7 +286,7 @@ $("f").onsubmit=async e=>{
 
 async function loadRecords(){
   try{
-    const r=await fetch("/api/records"); const d=await r.json();
+    const r=await fetch(apiUrl("/api/records")); const d=await r.json();
     if(!d.ok){ toast(d.error||"读取失败",true); return; }
     BASE_URL=d.url||"";
     const fl=$("flink"); if(fl && BASE_URL) fl.href=BASE_URL;
@@ -343,7 +345,10 @@ function renderDetail(rid){
   const r=S.records.find(x=>x.record_id===rid);
   if(!r){ $("detail").innerHTML='<div class="empty">请选择一条记录</div>'; return; }
   const nx=nextOf(r["当前状态"]);
-  const imgs=(r["图片"]||[]).map(im=>'<img src="/api/image?rid='+encodeURIComponent(rid)+'&token='+encodeURIComponent(im.file_token)+'" data-full="/api/image?rid='+encodeURIComponent(rid)+'&token='+encodeURIComponent(im.file_token)+'" alt="'+esc(im.name)+'" title="'+esc(im.name)+'">').join("");
+  const imgs=(r["图片"]||[]).map(im=>{
+    const u=apiUrl("/api/image?rid="+encodeURIComponent(rid)+"&token="+encodeURIComponent(im.file_token));
+    return '<img src="'+u+'" data-full="'+u+'" alt="'+esc(im.name)+'" title="'+esc(im.name)+'">';
+  }).join("");
   $("detail").innerHTML=
     '<div class="detail-head"><div><div class="code">'+esc(r["编号"])+' · '+esc(r["提出日期"])+'</div><h2>'+esc(r["优化项标题"])+'</h2></div>'
     +'<div class="detail-ops">'
@@ -367,7 +372,7 @@ function dt(k,v){ return '<div class="dtext"><div class="k">'+esc(k)+'</div><div
 
 async function setStatus(rid, status){
   try{
-    const r=await fetch("/api/status",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({record_id:rid,status:status})});
+    const r=await fetch(apiUrl("/api/status"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({record_id:rid,status:status})});
     const d=await r.json();
     if(d.ok){ toast("已推进至 "+status); S.selected=rid; S.highlight=rid; loadRecords(); }
     else toast(d.error||"状态更新失败",true);
