@@ -673,7 +673,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    port = int(CONFIG.get("port", 8765))
+    port = int(os.environ.get("PORT") or CONFIG.get("port", 8765))
+    host = os.environ.get("HOST") or "0.0.0.0"
     threading.Thread(target=watch_state_changes, daemon=True).start()
-    print("独立优化项录入服务已启动: http://127.0.0.1:%d | 飞书授权通道: %s" % (port, AUTH_MODE), flush=True)
-    ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
+    print("独立优化项录入服务已启动: http://%s:%d | 飞书授权通道: %s" % (host, port, AUTH_MODE), flush=True)
+    ThreadingHTTPServer((host, port), Handler).serve_forever()
