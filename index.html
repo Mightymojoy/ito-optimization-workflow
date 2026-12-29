@@ -134,11 +134,13 @@ button.mini:disabled{opacity:.45;cursor:default}
 #authGate.show{display:flex}
 #authGate .box{background:#fff;border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:4px;padding:34px 42px;text-align:center;min-width:300px}
 #authGate h1{font-size:18px;margin:0 0 18px;font-weight:600;letter-spacing:.06em}
+#authError{display:none;margin-top:14px;max-width:320px;font-size:12px;line-height:1.6;color:#a5342a;text-align:left;word-break:break-word}
+#authError.show{display:block}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"></script>
 </head>
 <body>
-<div id="authGate"><div class="box"><h1>独立优化项</h1><button class="primary" type="button" id="loginBtn">使用 WorkBuddy 登录</button></div></div>
+<div id="authGate"><div class="box"><h1>独立优化项</h1><button class="primary" type="button" id="loginBtn">使用 WorkBuddy 登录</button><div id="authError"></div></div></div>
 <header>
   <div class="brand">独立优化项</div>
   <nav>
@@ -235,6 +237,19 @@ function toast(msg, err){
 function tagP(p){ const k = String(p||"").split(" ")[0].toLowerCase(); return '<span class="tag '+k+'">'+esc(p)+'</span>'; }
 function nextOf(st){ const i = FLOW.indexOf(st); return i>=0 && i<FLOW.length-1 ? FLOW[i+1] : ""; }
 function showGate(show){ $("authGate").className = show ? "show" : ""; }
+function showAuthError(msg){
+  const el = $("authError");
+  el.textContent = msg || "登录失败，请重试";
+  el.className = "show";
+  showGate(true);
+}
+function enterApp(session){
+  S.session = session;
+  $("authError").className = "";
+  showGate(false);
+  $("userChip").textContent = (session.user && session.user.name) || "已登录";
+  return loadRecords();
+}
 function unwrap(res, label){
   if(res && res.error) throw new Error((label||"云服务") + "：" + (res.error.message || "请求失败"));
   return res ? res.data : null;
@@ -246,37 +261,36 @@ async function restoreAuth(){
     await continueNormalStartup();
     return;
   }
-  const provider = url.searchParams.get("provider");
-  if(provider !== "workbuddy"){
-    toast("授权回调缺少有效的登录方式，请重新登录。", true);
-    showGate(true);
-    return;
-  }
   if(typeof cloud.auth.handleWorkBuddyCallback !== "function"){
-    toast("暂时无法使用此方式登录，请联系应用管理员。", true);
-    showGate(true);
+    showAuthError("暂时无法使用此方式登录，请联系应用管理员。");
     return;
   }
-  const res = await cloud.auth.handleWorkBuddyCallback();
-  if(res && res.error){ toast(res.error.message || "登录失败", true); showGate(true); return; }
-  for(const key of ["code","state","provider"]) url.searchParams.delete(key);
-  history.replaceState(null, "", url.pathname + url.search + url.hash);
+  let res;
+  try{ res = await cloud.auth.handleWorkBuddyCallback(); }
+  catch(err){ showAuthError("授权回调异常：" + ((err && err.message) || String(err))); return; }
+  if(res && res.error){ showAuthError(res.error.message || "登录失败"); return; }
+  const session = res && res.data ? res.data : null;
+  if(session){
+    for(const key of ["code","state","provider"]) url.searchParams.delete(key);
+    history.replaceState(null, "", url.pathname + url.search + url.hash);
+    await enterApp(session);
+    return;
+  }
   await continueNormalStartup();
 }
 async function continueNormalStartup(){
   const res = await cloud.auth.getSession();
-  S.session = (res && res.data) ? res.data.session : null;
-  if(!S.session){ showGate(true); return; }
-  showGate(false);
-  $("userChip").textContent = (S.session.user && S.session.user.name) || "已登录";
-  await loadRecords();
+  const session = (res && res.data) ? res.data : null;
+  if(!session){ showGate(true); return; }
+  await enterApp(session);
 }
 $("loginBtn").onclick = async () => {
   const back = new URL(location.href);
   back.pathname = "/";
   for(const key of ["code","state","provider"]) back.searchParams.delete(key);
+  $("authError").className = "";
   const res = await cloud.auth.signInWithOAuth({ provider:"workbuddy", redirectTo: back.toString() });
-  if(res && res.error){ toast(res.error.message || "登录失败", true); return; }
+  if(res && res.error){ showAuthError(res.error.message || "登录失败"); return; }
   if(res && res.data && res.data.url) location.assign(res.data.url);
 };
 
