@@ -136,6 +136,38 @@ button.mini:disabled{opacity:.45;cursor:default}
 #authGate h1{font-size:18px;margin:0 0 18px;font-weight:600;letter-spacing:.06em}
 #authError{display:none;margin-top:14px;max-width:320px;font-size:12px;line-height:1.6;color:#a5342a;text-align:left;word-break:break-word}
 #authError.show{display:block}
+
+/* 时间记录 */
+.tl-filters{padding:14px 20px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:10px;background:#fcfbf8}
+.tl-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tl-lab{font-size:12px;color:var(--muted);min-width:44px}
+.chip{border:1px solid var(--line);background:#fff;color:var(--muted);padding:5px 12px;border-radius:3px;font-size:12px;cursor:pointer;white-space:nowrap}
+.chip:hover{border-color:var(--gold)}
+.chip.on{border-color:var(--gold);background:var(--gold);color:#fff}
+.tl-date{width:140px;padding:5px 8px;font-size:12px}
+.tl-sep{color:#c9c0ad;font-size:12px}
+.tl-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;padding:16px 20px;border-bottom:1px solid var(--line)}
+@media(max-width:900px){.tl-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stat{border:1px solid var(--line);border-radius:3px;padding:12px 14px;background:#fff}
+.stat .k{font-size:12px;color:var(--muted)}
+.stat .v{font-size:24px;font-weight:600;color:var(--gold-dark);margin-top:2px;line-height:1.2}
+.tl-body{padding:16px 20px 24px;display:flex;flex-direction:column;gap:16px}
+.tl-group{border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.tl-ghead{padding:10px 16px;background:var(--gold-soft);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:600;color:var(--gold-dark)}
+.tl-ghead .b{font-weight:400;font-size:11px;color:var(--muted)}
+.tl-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:900px){.tl-cols{grid-template-columns:1fr}}
+.tl-col{padding:12px 14px;border-right:1px solid var(--line);min-height:96px}
+.tl-col:last-child{border-right:0}
+.tl-ctitle{font-size:12px;font-weight:600;margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.tl-ctitle::before{content:"";width:3px;height:12px;background:var(--gold)}
+.tl-ctitle em{font-style:normal;font-weight:400;color:var(--muted);font-size:11px}
+.tl-item{padding:8px 10px;border:1px solid var(--line);border-radius:3px;margin-bottom:8px;cursor:pointer;background:#fff}
+.tl-item:hover{border-color:var(--gold);background:#fdfaf3}
+.tl-item .a{font-size:11px;color:var(--gold-dark);font-weight:600;display:flex;justify-content:space-between;gap:6px}
+.tl-item .t{font-size:13px;font-weight:500;margin-top:3px;line-height:1.4;word-break:break-word}
+.tl-item .m{font-size:11px;color:var(--muted);margin-top:3px}
+.tl-none{font-size:12px;color:#b4ada0;padding:8px 0}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"></script>
 </head>
@@ -147,6 +179,7 @@ button.mini:disabled{opacity:.45;cursor:default}
     <button class="nav-btn active" data-tab="input">需求录入</button>
     <button class="nav-btn" data-tab="board">流程看板</button>
     <button class="nav-btn" data-tab="records">记录台账</button>
+    <button class="nav-btn" data-tab="timeline">时间记录</button>
   </nav>
   <div class="hd-right">
     <span class="user-chip" id="userChip"></span>
@@ -208,6 +241,35 @@ button.mini:disabled{opacity:.45;cursor:default}
     </div>
   </div>
 </section>
+
+<section class="panel" id="tab-timeline">
+  <div class="card">
+    <div class="sec"><strong>时间记录</strong><span id="tlCount"></span></div>
+    <div class="tl-filters">
+      <div class="tl-row">
+        <span class="tl-lab">区间</span>
+        <div id="tlQuick"></div>
+        <input type="date" class="tl-date" id="tlFrom">
+        <span class="tl-sep">—</span>
+        <input type="date" class="tl-date" id="tlTo">
+      </div>
+      <div class="tl-row">
+        <span class="tl-lab">粒度</span>
+        <div id="tlGrain"></div>
+      </div>
+      <div class="tl-row">
+        <span class="tl-lab">分类</span>
+        <div id="tlCats"></div>
+      </div>
+      <div class="tl-row">
+        <span class="tl-lab">事项</span>
+        <div id="tlKind"></div>
+      </div>
+    </div>
+    <div class="tl-stats" id="tlStats"></div>
+    <div class="tl-body" id="tlBody"></div>
+  </div>
+</section>
 </main>
 <div id="toast"></div>
 <div id="lightbox"><img id="lightboxImg" alt=""></div>
@@ -227,7 +289,10 @@ const cloud = WorkBuddyCloud.createWorkBuddyCloud({
 });
 const FLOW = ["待评审","已排期","开发中","待验收","已完成"];
 const ALL = FLOW.concat(["暂缓","已关闭"]);
-let S = {records:[], tab:"input", selected:null, highlight:null, files:[], session:null, signedUrls:{}};
+const TL_DEFAULT = {preset:"all", from:"", to:"", grain:"day", cats:[], kind:"all"};
+let S = {records:[], logs:[], tab:"input", selected:null, highlight:null, files:[], session:null, signedUrls:{},
+  tl: Object.assign({}, TL_DEFAULT, (()=>{ try{ return JSON.parse(localStorage.getItem("ito.timeline.filters")||"{}"); }catch(e){ return {}; } })())};
+function saveTlFilters(){ try{ localStorage.setItem("ito.timeline.filters", JSON.stringify(S.tl)); }catch(e){} }
 
 function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function toast(msg, err){
@@ -298,7 +363,7 @@ function switchTab(t){
   S.tab = t;
   document.querySelectorAll(".nav-btn").forEach(b=>b.classList.toggle("active", b.dataset.tab===t));
   document.querySelectorAll(".panel").forEach(p=>p.classList.toggle("active", p.id==="tab-"+t));
-  if(t==="board" || t==="records") renderAll();
+  if(t==="board" || t==="records" || t==="timeline") renderAll();
 }
 document.querySelectorAll(".nav-btn").forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
 
@@ -392,6 +457,10 @@ async function loadRecords(){
     const res = await cloud.database.from("optimization_items").select("*").order("created_at", { ascending:false }).limit(100);
     const rows = unwrap(res, "读取云端记录");
     S.records = (rows || []).map(mapRow);
+    try{
+      const lr = await cloud.database.from("optimization_status_logs").select("*").order("created_at", { ascending:false }).limit(500);
+      S.logs = unwrap(lr, "读取状态留痕") || [];
+    }catch(e){ S.logs = []; }
     await resolveImageUrls();
     const fr = await fetch(apiUrl("/api/records"));
     const fd = await fr.json();
@@ -402,7 +471,7 @@ async function loadRecords(){
   }
 }
 function renderAll(){
-  renderFlow(); renderBoard(); renderList();
+  renderFlow(); renderBoard(); renderList(); renderTimeline();
   if(S.selected && S.records.some(x=>x.record_id===S.selected)) renderDetail(S.selected);
   else if(S.records.length){ S.selected=S.records[0].record_id; renderDetail(S.selected); }
   else { $("detail").innerHTML='<div class="empty">暂无记录</div>'; }
@@ -584,6 +653,184 @@ document.addEventListener("change",e=>{
 });
 $("lightbox").onclick=()=>$("lightbox").className="";
 document.addEventListener("keydown",e=>{ if(e.key==="Escape") $("lightbox").className=""; });
+
+/* 时间记录 */
+function tlPad(n){ return String(n).padStart(2,"0"); }
+function tlLocalDate(ts){
+  const s = typeof ts === "string" ? ts.replace(/(\.\d{3})\d+/, "$1") : ts;
+  const d = new Date(s);
+  if(isNaN(d.getTime())) return "";
+  return d.getFullYear()+"-"+tlPad(d.getMonth()+1)+"-"+tlPad(d.getDate());
+}
+function tlLocalTime(ts){
+  const s = typeof ts === "string" ? ts.replace(/(\.\d{3})\d+/, "$1") : ts;
+  const d = new Date(s);
+  if(isNaN(d.getTime())) return "";
+  return tlPad(d.getHours())+":"+tlPad(d.getMinutes());
+}
+function tlAction(st){
+  if(st==="开发中") return "开始开发";
+  if(st==="待验收") return "开发完成";
+  if(st==="已完成") return "已完成";
+  if(st==="已排期") return "已排期";
+  return st || "状态变更";
+}
+function buildTimelineEvents(){
+  const byId = {}, firstLog = {};
+  S.records.forEach(r=>byId[r.cloud_id]=r);
+  (S.logs||[]).forEach(l=>{
+    const k=String(l.item_id), t=new Date(String(l.created_at||"").replace(/(\.\d{3})\d+/, "$1")).getTime();
+    if(!isNaN(t) && (!firstLog[k] || t<firstLog[k])) firstLog[k]=t;
+  });
+  const raw=[];
+  const push=(r,date,time,action,detail)=>{
+    if(!date || !r) return;
+    raw.push({cid:r.cloud_id, code:r["编号"], title:r["优化项标题"], category:r["所属分类"],
+      proposer:r["需求提出人"], date, time, action, detail, status:r["当前状态"]});
+  };
+  S.records.forEach(r=>{
+    push(r, r["提出日期"], "", "提出", r["需求提出人"]);
+    push(r, r["实际完成"], "", "已完成", "实际完成");
+    push(r, r["生效/上线日期"], "", "已上线", "生效上线");
+    push(r, r["验收日期"], "", "已验收", "验收");
+  });
+  (S.logs||[]).forEach(l=>{
+    const r=byId[String(l.item_id)];
+    if(!r) return;
+    push(r, tlLocalDate(l.created_at), tlLocalTime(l.created_at), tlAction(l.new_status),
+      (l.old_status||"")+" → "+(l.new_status||""));
+  });
+  const re=/^\[(\d{4})[-/](\d{2})[-/](\d{2})(?:\s+(\d{2}):(\d{2})(?::(\d{2}))?)?\]\s*(.+)$/;
+  S.records.forEach(r=>{
+    const earliest=firstLog[r.cloud_id];
+    String(r["备注"]||"").split("\n").forEach(line=>{
+      const m=line.match(re);
+      if(!m) return;
+      const date=m[1]+"-"+m[2]+"-"+m[3], time=m[4]?m[4]+":"+m[5]:"";
+      if(earliest){
+        const lt=new Date(date.replace(/-/g,"/")+" "+(time||"00:00")).getTime();
+        if(!isNaN(lt) && lt>=earliest) return;
+      }
+      const body=m[7]||"", parts=body.split("→").map(s=>s.trim());
+      push(r, date, time, tlAction(parts[1]||""), body);
+    });
+  });
+  const seen=new Set();
+  return raw.filter(x=>{
+    const k=x.cid+"|"+x.action+"|"+x.date;
+    if(seen.has(k)) return false;
+    seen.add(k); return true;
+  }).sort((a,b)=>(b.date+" "+b.time).localeCompare(a.date+" "+a.time));
+}
+function tlRange(){
+  const t=S.tl;
+  if(t.preset==="custom" || t.from || t.to) return {from:t.from||"", to:t.to||""};
+  if(t.preset==="all") return {from:"", to:""};
+  const days=Number(t.preset.replace("d",""))||7;
+  const end=new Date(); const start=new Date(end.getTime()-(days-1)*86400000);
+  return {from:tlLocalDate(start), to:tlLocalDate(end)};
+}
+function tlShiftPreset(p){
+  S.tl.preset=p;
+  if(p==="all"){ S.tl.from=""; S.tl.to=""; }
+  else if(p!=="custom"){
+    const days=Number(p.replace("d",""))||7;
+    const end=new Date(), start=new Date(end.getTime()-(days-1)*86400000);
+    S.tl.from=tlLocalDate(start); S.tl.to=tlLocalDate(end);
+  }
+  saveTlFilters();
+}
+function tlGroupKey(date, grain){
+  if(grain==="month") return date.slice(0,7);
+  if(grain==="week"){
+    const p=date.split("-").map(Number), d=new Date(p[0],p[1]-1,p[2]);
+    d.setDate(d.getDate()-((d.getDay()+6)%7));
+    return tlLocalDate(d);
+  }
+  return date;
+}
+function tlGroupLabel(key, grain){
+  if(grain==="month") return key.replace("-","年")+"月";
+  if(grain==="week"){
+    const d=new Date(key+"T00:00:00"); d.setDate(d.getDate()+6);
+    return key+" — "+tlLocalDate(d);
+  }
+  return key;
+}
+function tlChips(box, items, active, onPick){
+  $(box).innerHTML=items.map(x=>'<button type="button" class="chip '+(active(x.v)?"on":"")+'" data-val="'+esc(x.v)+'">'+esc(x.k)+'</button>').join("");
+  $(box).querySelectorAll(".chip").forEach(b=>b.onclick=()=>onPick(b.dataset.val));
+}
+function renderTlFilters(){
+  const t=S.tl, rng=tlRange();
+  tlChips("tlQuick",[{k:"全部",v:"all"},{k:"近7天",v:"d7"},{k:"近30天",v:"d30"},{k:"近90天",v:"d90"},{k:"自定义",v:"custom"}],
+    v=>t.preset===v, v=>{ tlShiftPreset(v); renderTimeline(); });
+  tlChips("tlGrain",[{k:"按日",v:"day"},{k:"按周",v:"week"},{k:"按月",v:"month"}],
+    v=>t.grain===v, v=>{ t.grain=v; saveTlFilters(); renderTimeline(); });
+  const cats=Array.from(new Set(S.records.map(r=>r["所属分类"]).filter(Boolean)));
+  tlChips("tlCats",cats.map(c=>({k:c,v:c})), v=>t.cats.includes(v), v=>{
+    if(v==="__ALL__"){ t.cats=[]; }
+    else{
+      const i=t.cats.indexOf(v);
+      if(i>=0) t.cats.splice(i,1); else t.cats.push(v);
+      if(t.cats.length===cats.length) t.cats=[];
+    }
+    saveTlFilters(); renderTimeline();
+  });
+  if(cats.length>1){
+    $("tlCats").insertAdjacentHTML("beforeend",'<button type="button" class="chip '+(t.cats.length===0?"on":"")+'" data-val="__ALL__">全部分类</button>');
+    $("tlCats").querySelector('[data-val="__ALL__"]').onclick=()=>{ t.cats=[]; saveTlFilters(); renderTimeline(); };
+  }
+  tlChips("tlKind",[{k:"全部",v:"all"},{k:"提出",v:"提出"},{k:"开始开发",v:"开始开发"},{k:"开发完成",v:"开发完成"},{k:"已完成",v:"已完成"}],
+    v=>t.kind===v, v=>{ t.kind=v; saveTlFilters(); renderTimeline(); });
+  $("tlFrom").value=rng.from; $("tlTo").value=rng.to;
+}
+function tlItemHtml(evs){
+  const e=evs[0];
+  return '<div class="tl-item" data-tl-id="'+esc(e.cid)+'">'
+    +'<div class="a"><span>'+esc(e.action)+'</span><span>'+esc(e.time)+'</span></div>'
+    +'<div class="t">'+esc(e.code)+' · '+esc(e.title)+'</div>'
+    +'<div class="m">'+esc(e.category)+' · '+esc(e.proposer)+(e.detail?' · '+esc(e.detail):'')+'</div></div>';
+}
+function renderTimeline(){
+  renderTlFilters();
+  const t=S.tl, rng=tlRange();
+  let evs=buildTimelineEvents();
+  evs=evs.filter(x=>(!rng.from || x.date>=rng.from) && (!rng.to || x.date<=rng.to));
+  if(t.cats.length) evs=evs.filter(x=>t.cats.includes(x.category));
+  $("tlCount").textContent=evs.length+" 项动态";
+  const uniq=act=>new Set(evs.filter(x=>x.action===act).map(x=>x.cid)).size;
+  const stats=[["提出需求",uniq("提出")],["进入开发",uniq("开始开发")],["开发完成",uniq("开发完成")],
+    ["已完成",uniq("已完成")],["涉及项目",new Set(evs.map(x=>x.cid)).size]];
+  $("tlStats").innerHTML=stats.map(s=>'<div class="stat"><div class="k">'+s[0]+'</div><div class="v">'+s[1]+'</div></div>').join("");
+  if(t.kind!=="all") evs=evs.filter(x=>x.action===t.kind);
+  const groups=new Map();
+  evs.forEach(e=>{
+    const k=tlGroupKey(e.date,t.grain);
+    if(!groups.has(k)) groups.set(k,[]);
+    groups.get(k).push(e);
+  });
+  const keys=Array.from(groups.keys()).sort().reverse();
+  if(!keys.length){ $("tlBody").innerHTML='<div class="empty">暂无记录</div>'; return; }
+  $("tlBody").innerHTML=keys.map(k=>{
+    const arr=groups.get(k).sort((a,b)=>(b.date+" "+b.time).localeCompare(a.date+" "+a.time));
+    const byCid=new Map();
+    arr.forEach(e=>{ if(!byCid.has(e.cid)) byCid.set(e.cid,[]); byCid.get(e.cid).push(e); });
+    const did=Array.from(byCid.values());
+    const dev=did.filter(list=>list.some(e=>["开始开发","开发完成"].includes(e.action)));
+    const done=did.filter(list=>list.some(e=>["已完成","已上线","已验收"].includes(e.action)));
+    const col=(name,list)=>'<div class="tl-col"><div class="tl-ctitle">'+name+' <em>'+list.length+'</em></div>'
+      +(list.length?list.map(tlItemHtml).join(""):'<div class="tl-none">—</div>')+'</div>';
+    return '<div class="tl-group"><div class="tl-ghead"><span>'+esc(tlGroupLabel(k,t.grain))+'</span><span class="b">'+arr.length+' 项动态</span></div>'
+      +'<div class="tl-cols">'+col("做了哪些",did)+col("开发了哪些",dev)+col("完成了哪些",done)+'</div></div>';
+  }).join("");
+}
+$("tlFrom").onchange=e=>{ S.tl.from=e.target.value; S.tl.preset="custom"; saveTlFilters(); renderTimeline(); };
+$("tlTo").onchange=e=>{ S.tl.to=e.target.value; S.tl.preset="custom"; saveTlFilters(); renderTimeline(); };
+document.addEventListener("click",e=>{
+  const it=e.target.closest("[data-tl-id]");
+  if(it){ S.selected=it.dataset.tlId; switchTab("records"); renderDetail(it.dataset.tlId); }
+});
 restoreAuth();
 </script>
 </body>
